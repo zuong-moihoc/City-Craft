@@ -1,0 +1,1531 @@
+using System.Collections.Generic;
+using UnityEngine;
+using AgriSkyline3D.Core;
+using AgriSkyline3D.Map;
+using AgriSkyline3D.Planning;
+using AgriSkyline3D.Power;
+using AgriSkyline3D.UI;
+using AgriSkyline3D.Visuals;
+using AgriSkyline3D.Water;
+
+namespace AgriSkyline3D.Roads
+{
+    [System.Serializable]
+    public class SavedSplineRoadRecord
+    {
+        public Vector3 posA;
+        public Vector3 ctrl;
+        public Vector3 posB;
+        public int typeInt;
+        public bool isBridge;
+    }
+    public enum SplineRoadType
+    {
+        TwoLane,
+        TwoLaneTree,
+        FourLane,
+        FourLaneTree,
+        SixLane,
+        OneWay,
+        Highway
+    }
+
+    public enum RoadDrawMode
+    {
+        Straight,
+        Curved
+    }
+
+    public class RoadNode
+    {
+        public int Id;
+        public Vector3 Position;
+        public readonly List<RoadSegment> Connected = new List<RoadSegment>();
+    }
+
+    public class RoadSegment
+    {
+        public int Id;
+        public RoadNode NodeA;
+        public RoadNode NodeB;
+        public Vector3 ControlPoint;
+        public SplineRoadType Type;
+        public bool IsBridge;
+        public float Length;
+        public GameObject RootGO;
+        public readonly List<Vector2Int> CoveredTiles = new List<Vector2Int>();
+
+        public Vector3 Eval(float t)
+        {
+            float u = 1f - t;
+            return u * u * NodeA.Position + 2f * u * t * ControlPoint + t * t * NodeB.Position;
+        }
+
+        public Vector3 EvalTangent(float t)
+        {
+            Vector3 d = 2f * (1f - t) * (ControlPoint - NodeA.Position) + 2f * t * (NodeB.Position - ControlPoint);
+            if (d.sqrMagnitude < 0.0001f) d = (NodeB.Position - NodeA.Position);
+            return d.normalized;
+        }
+    }
+
+    /// <summary>
+    /// Cities: Skylines style Free-Form Node/Segment Spline Road Graph:
+    /// - Supports arbitrary diagonal, curved quadratic Bezier & elevated roads!
+    /// - Automatic Y-junction & intersection node snapping (within SnapRadius).
+    /// - Automatic Suspension Bridge piers & cables when crossing rivers or elevated!
+    /// - Live translucent cyan preview ribbon + exact construction cost estimate.
+    /// - Live spline traffic agents smoothly cruising along curves in real time!
+    /// </summary>
+    public class SplineRoadGraph : MonoBehaviour
+    {
+        public static SplineRoadGraph Instance { get; private set; }
+
+        public bool IsActive { get; private set; }
+        public bool IsUpgradeMode { get; private set; }
+        public SplineRoadType SelectedRoadType = SplineRoadType.TwoLane;
+        public RoadDrawMode DrawMode = RoadDrawMode.Straight;
+        public float CurrentElevation = 0f; // 0m .. 12m (PageUp / PageDown)
+
+        public const float SnapRadius = 1.6f;
+        public int SegmentCount => _segments.Count;
+        public bool IsDrawingStroke => _clickStage > 0;
+
+        private readonly List<RoadNode> _nodes = new List<RoadNode>();
+        private readonly List<RoadSegment> _segments = new List<RoadSegment>();
+        private readonly List<SplineCar> _cars = new List<SplineCar>();
+        private int _nextId = 1;
+
+        private int _clickStage = 0; // 0=idle, 1=have A, 2=have bend control (Curved mode)
+        private Vector3 _startPt;
+        private Vector3 _ctrlPt;
+        private RoadNode _startNode;
+        private RoadSegment _startMidSeg;
+        private float _startMidT;
+
+        private GameObject _previewGO;
+        private MeshFilter _previewMF;
+        private Material _previewMat;
+        private GameObject _cursorMarkerGO;
+        private Renderer _cursorMarkerRenderer;
+        private GameObject _guideLineGO;
+        private string _snapAngleLabel = "";
+        private Vector3 _rightDownPos;
+        private bool _trackingRightClick;
+        private Transform _roadRoot;
+        private Transform _carRoot;
+        private float _spawnTimer = 0f;
+
+        private class SplineCar
+        {
+            public GameObject Go;
+            public RoadSegment Seg;
+            public float T;
+            public bool Forward;
+            public float Speed;
+            public float LaneOffset;
+        }
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+            Instance = this;
+        }
+
+        private void OnEnable()
+        {
+            if (Instance == null) Instance = this;
+            EnsureRoots();
+        }
+
+        private void EnsureRoots()
+        {
+            if (_roadRoot == null)
+            {
+                var r = new GameObject("SplineRoads3D");
+                r.transform.SetParent(transform);
+                _roadRoot = r.transform;
+            }
+            if (_carRoot == null)
+            {
+                var c = new GameObject("SplineTraffic3D");
+                c.transform.SetParent(transform);
+                _carRoot = c.transform;
+            }
+            if (_previewGO == null)
+            {
+                _previewGO = new GameObject("SplineRoadPreview");
+                _previewGO.transform.SetParent(transform);
+                _previewMF = _previewGO.AddComponent<MeshFilter>();
+                var mr = _previewGO.AddComponent<MeshRenderer>();
+                _previewMat = CityAssetLoader.GetPaletteMaterial("CSPreviewCyan", new Color(0.18f, 0.72f, 1.0f, 0.75f), 0.35f, 0f, emissive: true);
+                mr.sharedMaterial = _previewMat;
+                _previewGO.SetActive(false);
+            }
+            if (_cursorMarkerGO == null)
+            {
+                _cursorMarkerGO = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                _cursorMarkerGO.name = "SplineCursorMarker";
+                _cursorMarkerGO.transform.SetParent(transform);
+                _cursorMarkerGO.transform.localScale = new Vector3(1.4f, 0.05f, 1.4f);
+                Destroy(_cursorMarkerGO.GetComponent<Collider>());
+                _cursorMarkerRenderer = _cursorMarkerGO.GetComponent<Renderer>();
+                _cursorMarkerRenderer.sharedMaterial = _previewMat;
+                _cursorMarkerGO.SetActive(false);
+            }
+            if (_guideLineGO == null)
+            {
+                _guideLineGO = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                _guideLineGO.name = "SplineSnapGuideLine";
+                _guideLineGO.transform.SetParent(transform);
+                Destroy(_guideLineGO.GetComponent<Collider>());
+                _guideLineGO.GetComponent<Renderer>().sharedMaterial =
+                    CityAssetLoader.GetPaletteMaterial("CSSnapGuideCyan", new Color(0.28f, 0.90f, 1.0f, 0.85f), 0.35f, 0f, emissive: true);
+                _guideLineGO.SetActive(false);
+            }
+        }
+
+        public void SetUpgradeMode(bool on)
+        {
+            IsUpgradeMode = on;
+            if (on) CancelStroke();
+        }
+
+        public void SetToolActive(bool active)
+        {
+            IsActive = active;
+            if (!active)
+            {
+                IsUpgradeMode = false;
+                CancelStroke();
+                if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
+                if (_guideLineGO != null) _guideLineGO.SetActive(false);
+            }
+        }
+
+        public void CancelStroke()
+        {
+            _clickStage = 0;
+            _startNode = null;
+            _startMidSeg = null;
+            _startMidT = 0f;
+            _snapAngleLabel = "";
+            if (_previewGO != null) _previewGO.SetActive(false);
+            if (_guideLineGO != null) _guideLineGO.SetActive(false);
+            AgriSkyline3D.UI.CityHUDController.Instance?.HideBuildCostPill();
+        }
+
+        public void AdjustElevation(float delta)
+        {
+            CurrentElevation = Mathf.Clamp(CurrentElevation + delta, -6f, 10f);
+            string label = CurrentElevation < -0.5f ? $"Đường hầm {CurrentElevation:0.#}m" : $"Cao độ +{CurrentElevation:0.#}m";
+            CitySimulationManager.Instance?.Notify($"{label} (PageUp / PageDown)");
+        }
+
+        public static float GetRoadWidth(SplineRoadType t)
+        {
+            switch (t)
+            {
+                case SplineRoadType.SixLane: return 2.8f;
+                case SplineRoadType.FourLane:
+                case SplineRoadType.FourLaneTree:
+                case SplineRoadType.Highway: return 2.2f;
+                default: return 1.5f;
+            }
+        }
+
+        public static int GetCostPerMeter(SplineRoadType t)
+        {
+            switch (t)
+            {
+                case SplineRoadType.Highway:      return 95;
+                case SplineRoadType.SixLane:      return 80;
+                case SplineRoadType.FourLaneTree: return 65;
+                case SplineRoadType.FourLane:     return 55;
+                case SplineRoadType.OneWay:       return 40;
+                case SplineRoadType.TwoLaneTree:  return 45;
+                default:                          return 35;
+            }
+        }
+
+        public static int GetSplineCapacity(SplineRoadType t)
+        {
+            switch (t)
+            {
+                case SplineRoadType.Highway:      return 14;
+                case SplineRoadType.SixLane:      return 11;
+                case SplineRoadType.FourLane:
+                case SplineRoadType.FourLaneTree: return 9;
+                case SplineRoadType.OneWay:       return 5;
+                default:                          return 4;
+            }
+        }
+
+        private void Update()
+        {
+            if (Instance == null) Instance = this;
+            EnsureRoots();
+            UpdateSplineCars();
+
+            if (CityGridManager.Instance == null || !CityGridManager.Instance.IsEditMode)
+            {
+                if (_previewGO != null) _previewGO.SetActive(false);
+                if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
+                if (_guideLineGO != null) _guideLineGO.SetActive(false);
+                return;
+            }
+
+            // Bulldoze spline road segments when Bulldozer is active!
+            if (CityGridManager.Instance.IsBulldozerMode)
+            {
+                if (_previewGO != null) _previewGO.SetActive(false);
+                if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
+                if (_guideLineGO != null) _guideLineGO.SetActive(false);
+                if (Input.GetMouseButtonDown(0) && !IsBlockedByHUD())
+                    TryBulldozeSegmentAtCursor();
+                return;
+            }
+
+            if (!IsActive)
+            {
+                if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
+                if (_guideLineGO != null) _guideLineGO.SetActive(false);
+                return;
+            }
+
+            if (Input.GetKeyDown(KeyCode.PageUp)) AdjustElevation(2.0f);
+            if (Input.GetKeyDown(KeyCode.PageDown)) AdjustElevation(-2.0f);
+            if (Input.GetMouseButtonDown(1))
+            {
+                _rightDownPos = Input.mousePosition;
+                _trackingRightClick = true;
+            }
+            if (Input.GetMouseButtonUp(1) && _trackingRightClick)
+            {
+                _trackingRightClick = false;
+                if ((Input.mousePosition - _rightDownPos).sqrMagnitude < 64f)
+                {
+                    CancelStroke();
+                    return;
+                }
+            }
+
+            if (IsBlockedByHUD())
+            {
+                if (_previewGO != null) _previewGO.SetActive(false);
+                if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
+                if (_guideLineGO != null) _guideLineGO.SetActive(false);
+                return;
+            }
+
+            if (!TryGetCursorWorldPoint(out Vector3 cursorPt, out RoadNode snappedNode, out bool snappedToGrid, out RoadSegment snappedMidSeg, out float snappedMidT))
+            {
+                if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
+                if (_guideLineGO != null) _guideLineGO.SetActive(false);
+                return;
+            }
+
+            Vector3 pt = snappedNode != null
+                ? snappedNode.Position
+                : (snappedMidSeg != null
+                    ? cursorPt
+                    : new Vector3(cursorPt.x, cursorPt.y + CurrentElevation, cursorPt.z));
+
+            // In-Place Road Upgrade Mode!
+            if (IsUpgradeMode)
+            {
+                if (_previewGO != null) _previewGO.SetActive(false);
+                if (_guideLineGO != null) _guideLineGO.SetActive(false);
+                if (_cursorMarkerGO != null)
+                {
+                    float mw = Mathf.Max(1.4f, GetRoadWidth(SelectedRoadType));
+                    _cursorMarkerGO.SetActive(true);
+                    _cursorMarkerGO.transform.position = pt + Vector3.up * 0.12f;
+                    _cursorMarkerGO.transform.localScale = new Vector3(mw, 0.06f, mw);
+                    if (_cursorMarkerRenderer != null)
+                        _cursorMarkerRenderer.sharedMaterial = CityAssetLoader.GetPaletteMaterial("CSPreviewUpgradeGold", new Color(1.0f, 0.78f, 0.18f, 0.88f), 0.35f, 0f, emissive: true);
+                }
+                if (Input.GetMouseButtonDown(0))
+                    TryUpgradeRoadAtCursor(pt);
+                return;
+            }
+
+            // 90° / 45° Snapping Guideline Beam during drawing stroke (hold Alt for free angle)
+            _snapAngleLabel = "";
+            bool freeAlt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+            if (_clickStage >= 1 && snappedNode == null && !snappedToGrid && snappedMidSeg == null && !freeAlt)
+            {
+                Vector3 anchor = _clickStage == 2 ? _ctrlPt : _startPt;
+                Vector3 diff = new Vector3(pt.x - anchor.x, 0f, pt.z - anchor.z);
+                float dist = diff.magnitude;
+                if (dist > 1.2f)
+                {
+                    float angle = Mathf.Atan2(diff.z, diff.x) * Mathf.Rad2Deg;
+                    float snappedDeg = Mathf.Round(angle / 45f) * 45f;
+                    if (Mathf.Abs(Mathf.DeltaAngle(angle, snappedDeg)) <= 7.5f)
+                    {
+                        float rad = snappedDeg * Mathf.Deg2Rad;
+                        Vector3 dir = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
+                        pt = new Vector3(anchor.x + dir.x * dist, pt.y, anchor.z + dir.z * dist);
+                        bool is90 = Mathf.Abs(Mathf.Repeat(snappedDeg, 90f)) < 1f;
+                        _snapAngleLabel = is90 ? " · Gióng 90°" : " · Gióng 45°";
+                        if (_guideLineGO != null)
+                        {
+                            float gLen = dist + 6f;
+                            _guideLineGO.SetActive(true);
+                            _guideLineGO.transform.position = new Vector3(anchor.x + dir.x * gLen * 0.5f, Mathf.Max(anchor.y, pt.y) + 0.14f, anchor.z + dir.z * gLen * 0.5f);
+                            _guideLineGO.transform.rotation = Quaternion.LookRotation(dir);
+                            _guideLineGO.transform.localScale = new Vector3(0.09f, 0.03f, gLen);
+                        }
+                    }
+                    else if (_guideLineGO != null) _guideLineGO.SetActive(false);
+                }
+                else if (_guideLineGO != null) _guideLineGO.SetActive(false);
+            }
+            else if (_guideLineGO != null) _guideLineGO.SetActive(false);
+
+            if (_cursorMarkerGO != null)
+            {
+                float mw = Mathf.Max(1.2f, GetRoadWidth(SelectedRoadType));
+                _cursorMarkerGO.SetActive(true);
+                _cursorMarkerGO.transform.position = pt + Vector3.up * 0.08f;
+                _cursorMarkerGO.transform.localScale = new Vector3(mw, 0.05f, mw);
+                if (_cursorMarkerRenderer != null)
+                {
+                    _cursorMarkerRenderer.sharedMaterial = (snappedNode != null || snappedToGrid || snappedMidSeg != null)
+                        ? CityAssetLoader.GetPaletteMaterial("CSPreviewSnapGreen", new Color(0.25f, 0.95f, 0.45f, 0.85f), 0.35f, 0f, emissive: true)
+                        : _previewMat;
+                }
+            }
+
+            if (_clickStage == 0)
+            {
+                if (_previewGO != null) _previewGO.SetActive(false);
+                if (Input.GetMouseButtonDown(0))
+                {
+                    if (IsMountainAtWorld(pt))
+                    {
+                        CitySimulationManager.Instance?.Notify("Không thể đặt điểm đường trên địa hình núi cao!");
+                        return;
+                    }
+                    if (IsLockedOutsideBorder(pt))
+                    {
+                        CitySimulationManager.Instance?.Notify("Viền quy hoạch đang KHÓA — không thể đặt đường ngoài vùng quy hoạch!");
+                        return;
+                    }
+                    _startPt = pt;
+                    _startNode = snappedNode;
+                    _startMidSeg = snappedNode == null ? snappedMidSeg : null;
+                    _startMidT = snappedMidT;
+                    _clickStage = 1;
+                    CitySimulationManager.Instance?.Notify(DrawMode == RoadDrawMode.Curved
+                        ? "Đường Cong: Click điểm UỐN cong (Chuột phải: Hủy)"
+                        : "Đường Thẳng: Click điểm CUỐI để dựng đường (Chuột phải: Hủy)");
+                }
+            }
+            else if (_clickStage == 1)
+            {
+                Vector3 previewCtrl = DrawMode == RoadDrawMode.Straight ? (_startPt + pt) * 0.5f : pt;
+                UpdatePreviewRibbon(_startPt, previewCtrl, pt, SelectedRoadType);
+
+                if (Input.GetMouseButtonDown(0))
+                {
+                    if (DrawMode == RoadDrawMode.Straight)
+                    {
+                        CommitSegment(_startNode, _startPt, previewCtrl, snappedNode, pt, SelectedRoadType,
+                            _startMidSeg, _startMidT, snappedNode == null ? snappedMidSeg : null, snappedMidT);
+                        // Chain smoothly like Cities: Skylines!
+                        _startNode = FindNearestNode(pt, SnapRadius);
+                        _startPt = _startNode != null ? _startNode.Position : pt;
+                        _startMidSeg = null;
+                        _startMidT = 0f;
+                    }
+                    else
+                    {
+                        _ctrlPt = pt;
+                        _clickStage = 2;
+                        CitySimulationManager.Instance?.Notify("Đường Cong: Click điểm CUỐI để hoàn tất đoạn đường!");
+                    }
+                }
+            }
+            else if (_clickStage == 2)
+            {
+                UpdatePreviewRibbon(_startPt, _ctrlPt, pt, SelectedRoadType);
+                if (Input.GetMouseButtonDown(0))
+                {
+                    CommitSegment(_startNode, _startPt, _ctrlPt, snappedNode, pt, SelectedRoadType,
+                        _startMidSeg, _startMidT, snappedNode == null ? snappedMidSeg : null, snappedMidT);
+                    _startNode = FindNearestNode(pt, SnapRadius);
+                    _startPt = _startNode != null ? _startNode.Position : pt;
+                    _startMidSeg = null;
+                    _startMidT = 0f;
+                    _clickStage = 1;
+                }
+            }
+        }
+
+        private void UpdatePreviewRibbon(Vector3 a, Vector3 ctrl, Vector3 b, SplineRoadType type)
+        {
+            if (_previewGO == null) return;
+            _previewGO.SetActive(true);
+            float w = GetRoadWidth(type);
+            Mesh m = BuildRibbonMesh(a, ctrl, b, w, 0.08f, 18);
+            if (_previewMF.sharedMesh != null) Destroy(_previewMF.sharedMesh);
+            _previewMF.sharedMesh = m;
+
+            float estLen = EstimateCurveLength(a, ctrl, b);
+            bool crossesMountain = CurveCrossesMountain(a, ctrl, b);
+            bool lockedOut = IsLockedOutsideBorder(a) || IsLockedOutsideBorder(b);
+            bool bridge = IsBridgeSpan(a, ctrl, b);
+            int estCost = Mathf.RoundToInt(estLen * GetCostPerMeter(type) * (bridge ? 1.5f : 1.0f));
+            string kind = bridge ? "CẦU TREO" : (CurrentElevation > 0.5f ? "CẦU VƯỢT" : "ĐƯỜNG");
+            bool affordable = CitySimulationManager.Instance == null || CitySimulationManager.Instance.Budget >= estCost;
+            if (crossesMountain)
+            {
+                AgriSkyline3D.UI.CityHUDController.Instance?.ShowBuildCostPill("KHÔNG THỂ XÂY TRÊN NÚI", false);
+                CitySimulationManager.Instance?.Notify("Địa hình núi cao: Không thể xây đường đè lên núi!");
+            }
+            else if (lockedOut)
+            {
+                AgriSkyline3D.UI.CityHUDController.Instance?.ShowBuildCostPill("VIỀN ĐANG KHÓA", false);
+                CitySimulationManager.Instance?.Notify("Viền quy hoạch đang KHÓA — mở khóa trong Cài đặt để xây ra ngoài!");
+            }
+            else
+            {
+                AgriSkyline3D.UI.CityHUDController.Instance?.ShowBuildCostPill($"{kind} · {estLen:0.0}m · -${estCost:N0}", affordable);
+                CitySimulationManager.Instance?.Notify($"{kind} · Dài {estLen:0.0}m · Chi phí dự kiến: ${estCost:N0} · Cao độ: +{CurrentElevation:0}m{_snapAngleLabel}");
+            }
+        }
+
+        private static CityTile SampleTileAtWorld(CityGridManager grid, Vector3 p)
+        {
+            int gx = Mathf.RoundToInt(p.x / grid.TileSize);
+            int gy = Mathf.RoundToInt(p.z / grid.TileSize);
+            return grid.GetTile(gx, gy);
+        }
+
+        private static bool IsMountainAtWorld(Vector3 p)
+        {
+            var grid = CityGridManager.Instance;
+            if (grid == null) return false;
+            var t = SampleTileAtWorld(grid, p);
+            return t != null && t.Terrain == TerrainKind.Mountain;
+        }
+
+        private static bool CurveCrossesMountain(Vector3 a, Vector3 ctrl, Vector3 b)
+        {
+            var grid = CityGridManager.Instance;
+            if (grid == null) return false;
+            const int samples = 14;
+            for (int i = 0; i <= samples; i++)
+            {
+                float t = i / (float)samples;
+                Vector3 p = (1f - t) * (1f - t) * a + 2f * (1f - t) * t * ctrl + t * t * b;
+                var tile = SampleTileAtWorld(grid, p);
+                if (tile != null && tile.Terrain == TerrainKind.Mountain)
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool IsLockedOutsideBorder(Vector3 p)
+        {
+            var grid = CityGridManager.Instance;
+            if (grid == null || !grid.LockCityBorder) return false;
+            var tile = SampleTileAtWorld(grid, p);
+            return tile != null && !grid.IsInsideCityLimits(tile.GridPos.x, tile.GridPos.y);
+        }
+
+        private void CommitSegment(RoadNode nA, Vector3 pA, Vector3 ctrl, RoadNode nB, Vector3 pB, SplineRoadType type,
+            RoadSegment midSegA = null, float midTA = 0f, RoadSegment midSegB = null, float midTB = 0f)
+        {
+            float len = EstimateCurveLength(pA, ctrl, pB);
+            if (len < 0.8f) return;
+
+            if (CurveCrossesMountain(pA, ctrl, pB))
+            {
+                CitySimulationManager.Instance?.Notify("Không thể xây đường đè lên địa hình núi!");
+                return;
+            }
+            if (IsLockedOutsideBorder(pA) || IsLockedOutsideBorder(pB))
+            {
+                CitySimulationManager.Instance?.Notify("Viền quy hoạch đang KHÓA — không thể kéo đường ra ngoài!");
+                return;
+            }
+
+            bool bridge = IsBridgeSpan(pA, ctrl, pB);
+            int cost = Mathf.RoundToInt(len * GetCostPerMeter(type) * (bridge ? 1.5f : 1.0f));
+
+            RoadNode nodeA = nA;
+            if (nodeA == null && midSegA != null && _segments.Contains(midSegA))
+                nodeA = SplitSegmentAt(midSegA, midTA, pA);
+            if (nodeA == null)
+                nodeA = GetOrCreateNode(pA);
+
+            RoadNode nodeB = nB;
+            if (nodeB == null && midSegB != null && midSegB != midSegA && _segments.Contains(midSegB))
+                nodeB = SplitSegmentAt(midSegB, midTB, pB);
+            if (nodeB == null)
+            {
+                RoadNode nearB = FindNearestNode(pB, SnapRadius);
+                if (nearB != null && nearB != nodeA)
+                    nodeB = nearB;
+                else
+                {
+                    nodeB = new RoadNode { Id = _nextId++, Position = pB };
+                    _nodes.Add(nodeB);
+                }
+            }
+            if (nodeA == nodeB) return;
+
+            if (CitySimulationManager.Instance != null && !CitySimulationManager.Instance.TrySpendBudget(cost))
+                return;
+
+            var seg = new RoadSegment
+            {
+                Id = _nextId++,
+                NodeA = nodeA,
+                NodeB = nodeB,
+                ControlPoint = ctrl,
+                Type = type,
+                IsBridge = bridge,
+                Length = len
+            };
+
+            nodeA.Connected.Add(seg);
+            nodeB.Connected.Add(seg);
+            _segments.Add(seg);
+
+            RegisterSegmentTiles(seg);
+            BuildSegmentVisual(seg);
+            CityUndoManager.Instance?.RecordSplineAdded(new SavedSplineRoadRecord
+            {
+                posA = nodeA.Position,
+                ctrl = ctrl,
+                posB = nodeB.Position,
+                typeInt = (int)type,
+                isBridge = bridge
+            }, cost, bridge ? "Xây Cầu Treo" : "Vẽ đường tự do");
+            CitySimulationManager.Instance?.Notify(bridge
+                ? $"Đã xây Cầu Treo cong ({len:0.0}m) · -${cost:N0}"
+                : $"Đã dựng đường cong tự do ({len:0.0}m) · -${cost:N0}");
+        }
+
+        private void RegisterSegmentTiles(RoadSegment seg)
+        {
+            var grid = CityGridManager.Instance;
+            if (grid == null) return;
+
+            seg.CoveredTiles.Clear();
+            float ts = grid.TileSize;
+            int cap = GetSplineCapacity(seg.Type);
+            HashSet<Vector2Int> unique = new HashSet<Vector2Int>();
+
+            const int samples = 24;
+            for (int i = 0; i <= samples; i++)
+            {
+                float t = i / (float)samples;
+                Vector3 p = seg.Eval(t);
+                int gx = Mathf.RoundToInt(p.x / ts);
+                int gy = Mathf.RoundToInt(p.z / ts);
+                var coord = new Vector2Int(gx, gy);
+                if (!unique.Add(coord)) continue;
+
+                var tile = grid.GetTile(gx, gy);
+                if (tile == null) continue;
+
+                seg.CoveredTiles.Add(coord);
+                tile.SplineRoadCount++;
+                if (cap > tile.SplineRoadCapacity)
+                    tile.SplineRoadCapacity = cap;
+
+                if (tile.Zone == ZoneType.EmptyGrass && tile.HasWildForest)
+                {
+                    tile.HasWildForest = false;
+                    grid.RefreshTileVisual(tile);
+                }
+            }
+
+            // Refresh neighboring grid road tiles so junctions visually connect!
+            Vector2Int[] dirs = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
+            HashSet<Vector2Int> refreshed = new HashSet<Vector2Int>();
+            foreach (var coord in seg.CoveredTiles)
+            {
+                var self = grid.GetTile(coord.x, coord.y);
+                if (self != null && self.Zone != ZoneType.EmptyGrass && self.IsRoad && refreshed.Add(coord))
+                    grid.RefreshTileVisual(self);
+                foreach (var d in dirs)
+                {
+                    Vector2Int nc = coord + d;
+                    if (!refreshed.Add(nc)) continue;
+                    var n = grid.GetTile(nc.x, nc.y);
+                    if (n != null && n.Zone != ZoneType.EmptyGrass && n.IsRoad)
+                        grid.RefreshTileVisual(n);
+                }
+            }
+
+            WaterSewageManager.Instance?.MarkDirty();
+            PowerGridManager.Instance?.MarkDirty();
+        }
+
+        private void UnregisterSegmentTiles(RoadSegment seg)
+        {
+            var grid = CityGridManager.Instance;
+            if (grid == null) return;
+
+            var oldCoords = new List<Vector2Int>(seg.CoveredTiles);
+            foreach (var coord in oldCoords)
+            {
+                var tile = grid.GetTile(coord.x, coord.y);
+                if (tile == null) continue;
+                tile.SplineRoadCount = Mathf.Max(0, tile.SplineRoadCount - 1);
+                if (tile.SplineRoadCount == 0)
+                    tile.SplineRoadCapacity = 0;
+            }
+            seg.CoveredTiles.Clear();
+
+            Vector2Int[] dirs = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
+            HashSet<Vector2Int> refreshed = new HashSet<Vector2Int>();
+            foreach (var coord in oldCoords)
+            {
+                var self = grid.GetTile(coord.x, coord.y);
+                if (self != null && self.Zone != ZoneType.EmptyGrass && self.IsRoad && refreshed.Add(coord))
+                    grid.RefreshTileVisual(self);
+                foreach (var d in dirs)
+                {
+                    Vector2Int nc = coord + d;
+                    if (!refreshed.Add(nc)) continue;
+                    var n = grid.GetTile(nc.x, nc.y);
+                    if (n != null && n.Zone != ZoneType.EmptyGrass && n.IsRoad)
+                        grid.RefreshTileVisual(n);
+                }
+            }
+
+            WaterSewageManager.Instance?.MarkDirty();
+        }
+
+        public List<SavedSplineRoadRecord> ExportSavedSegments()
+        {
+            var list = new List<SavedSplineRoadRecord>(_segments.Count);
+            foreach (var seg in _segments)
+            {
+                if (seg == null || seg.NodeA == null || seg.NodeB == null) continue;
+                list.Add(new SavedSplineRoadRecord
+                {
+                    posA = seg.NodeA.Position,
+                    ctrl = seg.ControlPoint,
+                    posB = seg.NodeB.Position,
+                    typeInt = (int)seg.Type,
+                    isBridge = seg.IsBridge
+                });
+            }
+            return list;
+        }
+
+        public void ClearAllSegments()
+        {
+            CancelStroke();
+            foreach (var seg in _segments)
+            {
+                UnregisterSegmentTiles(seg);
+                if (seg.RootGO != null) Destroy(seg.RootGO);
+            }
+            _segments.Clear();
+            _nodes.Clear();
+
+            for (int i = _cars.Count - 1; i >= 0; i--)
+            {
+                if (_cars[i].Go != null) Destroy(_cars[i].Go);
+            }
+            _cars.Clear();
+        }
+
+        public void ClearAndRestoreSegments(List<SavedSplineRoadRecord> records)
+        {
+            ClearAllSegments();
+            if (records == null || records.Count == 0) return;
+
+            foreach (var rec in records)
+            {
+                if (rec == null) continue;
+                RestoreSegment(rec);
+            }
+        }
+
+        private void RestoreSegment(SavedSplineRoadRecord rec)
+        {
+            float len = EstimateCurveLength(rec.posA, rec.ctrl, rec.posB);
+            if (len < 1.2f) return;
+
+            RoadNode nodeA = GetOrCreateNode(rec.posA);
+            RoadNode nodeB = GetOrCreateNode(rec.posB);
+            if (nodeA == nodeB) return;
+
+            var seg = new RoadSegment
+            {
+                Id = _nextId++,
+                NodeA = nodeA,
+                NodeB = nodeB,
+                ControlPoint = rec.ctrl,
+                Type = (SplineRoadType)rec.typeInt,
+                IsBridge = rec.isBridge,
+                Length = len
+            };
+
+            nodeA.Connected.Add(seg);
+            nodeB.Connected.Add(seg);
+            _segments.Add(seg);
+
+            RegisterSegmentTiles(seg);
+            BuildSegmentVisual(seg);
+        }
+
+        private void BuildSegmentVisual(RoadSegment seg)
+        {
+            EnsureRoots();
+            GameObject root = new GameObject($"SplineSeg_{seg.Id}_{seg.Type}");
+            root.transform.SetParent(_roadRoot);
+            seg.RootGO = root;
+
+            float w = GetRoadWidth(seg.Type);
+            int steps = Mathf.Clamp(Mathf.CeilToInt(seg.Length * 1.6f), 8, 36);
+
+            bool isTunnel = seg.NodeA.Position.y < -0.5f || seg.NodeB.Position.y < -0.5f;
+
+            // 1. Wide Sidewalk Curb Deck (or dark Highway/Tunnel concrete rim)
+            Material curbMat = isTunnel
+                ? CityAssetLoader.GetPaletteMaterial("TunnelSlate", new Color(0.16f, 0.22f, 0.30f), 0.25f)
+                : seg.Type == SplineRoadType.Highway
+                    ? CityAssetLoader.GetPaletteMaterial("MetalDark", new Color(0.24f, 0.27f, 0.32f), 0.3f)
+                    : CityAssetLoader.GetPaletteMaterial("Sidewalk", new Color(0.76f, 0.78f, 0.80f), 0.2f);
+            GameObject curbGo = new GameObject("Curb");
+            curbGo.transform.SetParent(root.transform);
+            curbGo.AddComponent<MeshFilter>().sharedMesh = BuildRibbonMesh(seg.NodeA.Position, seg.ControlPoint, seg.NodeB.Position, w + 0.36f, 0.04f, steps);
+            curbGo.AddComponent<MeshRenderer>().sharedMaterial = curbMat;
+
+            // 2. Smooth Asphalt Roadway Surface
+            Material asphaltMat = isTunnel
+                ? CityAssetLoader.GetPaletteMaterial("TunnelFloor", new Color(0.22f, 0.32f, 0.42f), 0.3f, 0f, emissive: true)
+                : CityAssetLoader.GetPaletteMaterial("Asphalt", new Color(0.20f, 0.22f, 0.26f), 0.16f);
+            GameObject roadGo = new GameObject("Asphalt");
+            roadGo.transform.SetParent(root.transform);
+            roadGo.AddComponent<MeshFilter>().sharedMesh = BuildRibbonMesh(seg.NodeA.Position, seg.ControlPoint, seg.NodeB.Position, w, 0.08f, steps);
+            roadGo.AddComponent<MeshRenderer>().sharedMaterial = asphaltMat;
+
+            // 2b. Flush circular Junction Caps at both endpoints to seamlessly blend angled & T-junction seams
+            foreach (Vector3 endPos in new[] { seg.NodeA.Position, seg.NodeB.Position })
+            {
+                var curbCap = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                curbCap.name = "CurbCap";
+                curbCap.transform.SetParent(root.transform);
+                curbCap.transform.position = endPos + Vector3.up * 0.035f;
+                curbCap.transform.localScale = new Vector3(w + 0.36f, 0.008f, w + 0.36f);
+                Destroy(curbCap.GetComponent<Collider>());
+                curbCap.GetComponent<Renderer>().sharedMaterial = curbMat;
+
+                var asphaltCap = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                asphaltCap.name = "AsphaltCap";
+                asphaltCap.transform.SetParent(root.transform);
+                asphaltCap.transform.position = endPos + Vector3.up * 0.075f;
+                asphaltCap.transform.localScale = new Vector3(w, 0.008f, w);
+                Destroy(asphaltCap.GetComponent<Collider>());
+                asphaltCap.GetComponent<Renderer>().sharedMaterial = asphaltMat;
+            }
+
+            // 3. Distinct road markings by type (centerline / double yellow / lane dividers / one-way chevrons / highway guardrails)
+            bool isYellowDouble = (seg.Type == SplineRoadType.FourLane || seg.Type == SplineRoadType.SixLane);
+            Material markMat = isTunnel
+                ? CityAssetLoader.GetPaletteMaterial("MarkWhite", new Color(0.95f, 0.96f, 0.98f), 0.5f, 0f, emissive: true)
+                : CityAssetLoader.GetPaletteMaterial(isYellowDouble ? "MarkYellow" : "MarkWhite",
+                    isYellowDouble ? new Color(0.98f, 0.82f, 0.18f) : new Color(0.95f, 0.96f, 0.98f), 0.2f);
+            Material whiteMat = CityAssetLoader.GetPaletteMaterial("MarkWhite", new Color(0.95f, 0.96f, 0.98f), 0.2f);
+            Material railMat = CityAssetLoader.GetPaletteMaterial("MetalDark", new Color(0.28f, 0.32f, 0.38f), 0.45f, 0.4f);
+
+            int dashes = Mathf.Max(2, Mathf.FloorToInt(seg.Length / 1.4f));
+            for (int i = 0; i < dashes; i++)
+            {
+                float t = (i + 0.5f) / dashes;
+                Vector3 pos = seg.Eval(t) + Vector3.up * 0.105f;
+                Vector3 tan = seg.EvalTangent(t);
+                Vector3 side = Vector3.Cross(Vector3.up, tan).normalized;
+                Quaternion rot = Quaternion.LookRotation(tan);
+
+                if (isYellowDouble)
+                {
+                    foreach (float off in new[] { -0.08f, 0.08f })
+                    {
+                        var dash = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        dash.transform.SetParent(root.transform);
+                        dash.transform.position = pos + side * off;
+                        dash.transform.rotation = rot;
+                        dash.transform.localScale = new Vector3(0.06f, 0.02f, 0.56f);
+                        Destroy(dash.GetComponent<Collider>());
+                        dash.GetComponent<Renderer>().sharedMaterial = markMat;
+                    }
+                    if (seg.Type == SplineRoadType.SixLane)
+                    {
+                        foreach (float laneOff in new[] { -0.68f, 0.68f })
+                        {
+                            var laneDash = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                            laneDash.transform.SetParent(root.transform);
+                            laneDash.transform.position = pos + side * laneOff;
+                            laneDash.transform.rotation = rot;
+                            laneDash.transform.localScale = new Vector3(0.05f, 0.02f, 0.44f);
+                            Destroy(laneDash.GetComponent<Collider>());
+                            laneDash.GetComponent<Renderer>().sharedMaterial = whiteMat;
+                        }
+                    }
+                }
+                else if (seg.Type == SplineRoadType.OneWay)
+                {
+                    foreach (float sgn in new[] { -1f, 1f })
+                    {
+                        var chev = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        chev.transform.SetParent(root.transform);
+                        chev.transform.position = pos + side * (sgn * 0.14f);
+                        chev.transform.rotation = rot * Quaternion.Euler(0f, sgn * -32f, 0f);
+                        chev.transform.localScale = new Vector3(0.06f, 0.02f, 0.34f);
+                        Destroy(chev.GetComponent<Collider>());
+                        chev.GetComponent<Renderer>().sharedMaterial = whiteMat;
+                    }
+                }
+                else
+                {
+                    var dash = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    dash.transform.SetParent(root.transform);
+                    dash.transform.position = pos;
+                    dash.transform.rotation = rot;
+                    dash.transform.localScale = new Vector3(0.08f, 0.02f, 0.52f);
+                    Destroy(dash.GetComponent<Collider>());
+                    dash.GetComponent<Renderer>().sharedMaterial = markMat;
+                }
+
+                if (seg.Type == SplineRoadType.Highway)
+                {
+                    float railOff = w * 0.5f + 0.08f;
+                    foreach (float sgn in new[] { -1f, 1f })
+                    {
+                        var rail = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        rail.transform.SetParent(root.transform);
+                        rail.transform.position = pos + side * (sgn * railOff) + Vector3.up * 0.08f;
+                        rail.transform.rotation = rot;
+                        rail.transform.localScale = new Vector3(0.08f, 0.18f, 1.38f);
+                        Destroy(rail.GetComponent<Collider>());
+                        rail.GetComponent<Renderer>().sharedMaterial = railMat;
+                    }
+                }
+            }
+
+            // 4. Boulevard Trees on Tree Road variants
+            if (seg.Type == SplineRoadType.TwoLaneTree || seg.Type == SplineRoadType.FourLaneTree)
+            {
+                int treeCount = Mathf.Max(2, Mathf.FloorToInt(seg.Length / 2.8f));
+                Material leaf = CityAssetLoader.GetPaletteMaterial("LeafBright", new Color(0.32f, 0.72f, 0.28f), 0.2f);
+                Material wood = CityAssetLoader.GetPaletteMaterial("Wood", new Color(0.48f, 0.31f, 0.18f), 0.15f);
+                for (int i = 0; i < treeCount; i++)
+                {
+                    float t = (i + 0.5f) / treeCount;
+                    Vector3 p = seg.Eval(t);
+                    Vector3 side = Vector3.Cross(Vector3.up, seg.EvalTangent(t)).normalized;
+                    foreach (float s in (seg.Type == SplineRoadType.FourLaneTree ? new[] { 0f } : new[] { -(w * 0.5f + 0.12f), w * 0.5f + 0.12f }))
+                    {
+                        Vector3 tp = p + side * s;
+                        SpawnMiniTree(root.transform, tp + Vector3.up * 0.08f, wood, leaf);
+                    }
+                }
+            }
+
+            // 5. Warm Emissive Night Streetlamps along non-tunnel spline curbs
+            if (!isTunnel)
+            {
+                int lampCount = Mathf.Max(1, Mathf.FloorToInt(seg.Length / 4.5f));
+                Material poleMat = CityAssetLoader.GetPaletteMaterial("MetalDark", new Color(0.24f, 0.27f, 0.32f), 0.55f, 0.6f);
+                Material lampMat = CityAssetLoader.GetPaletteMaterial("StreetLampGlow", new Color(1.0f, 0.86f, 0.56f), 0.7f, 0f, emissive: true);
+                for (int i = 0; i < lampCount; i++)
+                {
+                    float t = (i + 0.5f) / lampCount;
+                    Vector3 p = seg.Eval(t);
+                    Vector3 side = Vector3.Cross(Vector3.up, seg.EvalTangent(t)).normalized;
+                    float sgn = (i % 2 == 0) ? 1f : -1f;
+                    Vector3 lp = p + side * (sgn * (w * 0.5f + 0.14f));
+
+                    var pole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    pole.transform.SetParent(root.transform);
+                    pole.transform.position = lp + Vector3.up * 0.52f;
+                    pole.transform.localScale = new Vector3(0.05f, 0.52f, 0.05f);
+                    Destroy(pole.GetComponent<Collider>());
+                    pole.GetComponent<Renderer>().sharedMaterial = poleMat;
+
+                    var bulb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    bulb.transform.SetParent(root.transform);
+                    Vector3 bulbPos = lp + Vector3.up * 1.08f;
+                    bulb.transform.position = bulbPos;
+                    bulb.transform.localScale = Vector3.one * 0.16f;
+                    Destroy(bulb.GetComponent<Collider>());
+                    bulb.GetComponent<Renderer>().sharedMaterial = lampMat;
+
+                    Vector3 poolPos = Vector3.Lerp(lp, p, 0.58f) + Vector3.up * 0.115f;
+                    StreetLampGlowFx.AttachToLamp(root.transform, bulbPos, poolPos,
+                        withPointLight: (i % 2 == 0), haloScale: 1.45f, poolScale: Mathf.Max(3.4f, w * 1.85f));
+                }
+            }
+
+            // 6. Suspension Bridge Piers & Towers when crossing River or Elevated!
+            if (seg.IsBridge)
+            {
+                Material pierMat = CityAssetLoader.GetPaletteMaterial("RockGrey", new Color(0.46f, 0.49f, 0.52f), 0.2f);
+                Material cableMat = CityAssetLoader.GetPaletteMaterial("SteelBlue", new Color(0.35f, 0.46f, 0.58f), 0.5f, 0.4f);
+
+                int piers = Mathf.Max(2, Mathf.FloorToInt(seg.Length / 4.2f));
+                for (int i = 1; i < piers; i++)
+                {
+                    float t = i / (float)piers;
+                    Vector3 top = seg.Eval(t);
+                    float h = Mathf.Max(0.8f, top.y + 0.5f);
+
+                    var pier = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    pier.transform.SetParent(root.transform);
+                    pier.transform.position = new Vector3(top.x, top.y - h * 0.5f, top.z);
+                    pier.transform.rotation = Quaternion.LookRotation(seg.EvalTangent(t));
+                    pier.transform.localScale = new Vector3(w * 0.72f, h, 0.42f);
+                    Destroy(pier.GetComponent<Collider>());
+                    pier.GetComponent<Renderer>().sharedMaterial = pierMat;
+
+                    // Suspension tower arch on main mid-span piers!
+                    if (seg.Length >= 8f && (i == 1 || i == piers - 1))
+                    {
+                        Vector3 side = Vector3.Cross(Vector3.up, seg.EvalTangent(t)).normalized;
+                        foreach (float s in new[] { -w * 0.52f, w * 0.52f })
+                        {
+                            var pylon = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                            pylon.transform.SetParent(root.transform);
+                            pylon.transform.position = top + side * s + Vector3.up * 1.4f;
+                            pylon.transform.localScale = new Vector3(0.24f, 2.8f, 0.24f);
+                            Destroy(pylon.GetComponent<Collider>());
+                            pylon.GetComponent<Renderer>().sharedMaterial = cableMat;
+                        }
+                    }
+                }
+            }
+        }
+
+        private void SpawnMiniTree(Transform parent, Vector3 pos, Material trunkMat, Material leafMat)
+        {
+            var trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            trunk.transform.SetParent(parent);
+            trunk.transform.position = pos + Vector3.up * 0.16f;
+            trunk.transform.localScale = new Vector3(0.08f, 0.16f, 0.08f);
+            Destroy(trunk.GetComponent<Collider>());
+            trunk.GetComponent<Renderer>().sharedMaterial = trunkMat;
+
+            var crown = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            crown.transform.SetParent(parent);
+            crown.transform.position = pos + Vector3.up * 0.42f;
+            crown.transform.localScale = new Vector3(0.32f, 0.34f, 0.32f);
+            Destroy(crown.GetComponent<Collider>());
+            crown.GetComponent<Renderer>().sharedMaterial = leafMat;
+        }
+
+        private Mesh BuildRibbonMesh(Vector3 a, Vector3 ctrl, Vector3 b, float width, float yOff, int steps)
+        {
+            Vector3[] verts = new Vector3[(steps + 1) * 2];
+            int[] tris = new int[steps * 6];
+            float hw = width * 0.5f;
+
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = i / (float)steps;
+                float u = 1f - t;
+                Vector3 p = u * u * a + 2f * u * t * ctrl + t * t * b;
+                Vector3 tan = 2f * u * (ctrl - a) + 2f * t * (b - ctrl);
+                if (tan.sqrMagnitude < 0.0001f) tan = (b - a);
+                tan.y = 0f;
+                Vector3 right = Vector3.Cross(Vector3.up, tan.normalized).normalized;
+
+                verts[i * 2]     = p - right * hw + Vector3.up * yOff;
+                verts[i * 2 + 1] = p + right * hw + Vector3.up * yOff;
+
+                if (i < steps)
+                {
+                    int vi = i * 2;
+                    int ti = i * 6;
+                    tris[ti]     = vi;
+                    tris[ti + 1] = vi + 2;
+                    tris[ti + 2] = vi + 1;
+                    tris[ti + 3] = vi + 1;
+                    tris[ti + 4] = vi + 2;
+                    tris[ti + 5] = vi + 3;
+                }
+            }
+
+            Mesh m = new Mesh { vertices = verts, triangles = tris };
+            m.RecalculateNormals();
+            return m;
+        }
+
+        private void UpdateSplineCars()
+        {
+            if (_segments.Count == 0 || CitySimulationManager.Instance == null) return;
+            float dt = Time.deltaTime * CitySimulationManager.Instance.EffectiveSpeed;
+            if (dt <= 0f) return;
+
+            _spawnTimer += dt;
+            if (_spawnTimer >= 1.2f && _cars.Count < Mathf.Min(28, _segments.Count * 3))
+            {
+                _spawnTimer = 0f;
+                var seg = _segments[Random.Range(0, _segments.Count)];
+                bool fwd = seg.Type == SplineRoadType.OneWay || Random.value < 0.5f;
+                Color[] colors = {
+                    new Color(0.24f, 0.72f, 0.96f),
+                    new Color(0.95f, 0.34f, 0.30f),
+                    new Color(0.98f, 0.82f, 0.22f),
+                    new Color(0.95f, 0.96f, 0.98f)
+                };
+                var go = CityAssetLoader.SpawnModel(null, Random.value < 0.3f ? "Models/vehicle_truck" : "Models/vehicle_car",
+                    _carRoot, seg.Eval(fwd ? 0f : 1f), 0f, colors[Random.Range(0, colors.Length)]);
+                if (go == null) return;
+                _cars.Add(new SplineCar
+                {
+                    Go = go,
+                    Seg = seg,
+                    T = fwd ? 0f : 1f,
+                    Forward = fwd,
+                    Speed = seg.Type == SplineRoadType.Highway ? 8.5f : 5.2f,
+                    LaneOffset = fwd ? 0.34f : -0.34f
+                });
+            }
+
+            for (int i = _cars.Count - 1; i >= 0; i--)
+            {
+                var c = _cars[i];
+                if (c.Go == null || c.Seg == null) { _cars.RemoveAt(i); continue; }
+
+                float dT = (c.Speed / Mathf.Max(1f, c.Seg.Length)) * dt;
+                c.T += c.Forward ? dT : -dT;
+
+                if (c.T > 1f || c.T < 0f)
+                {
+                    RoadNode endNode = c.T > 1f ? c.Seg.NodeB : c.Seg.NodeA;
+                    List<RoadSegment> options = new List<RoadSegment>();
+                    foreach (var next in endNode.Connected)
+                        if (next != c.Seg) options.Add(next);
+
+                    if (options.Count > 0)
+                    {
+                        c.Seg = options[Random.Range(0, options.Count)];
+                        c.Forward = (c.Seg.NodeA == endNode);
+                        c.T = c.Forward ? 0f : 1f;
+                        c.LaneOffset = c.Forward ? 0.34f : -0.34f;
+                    }
+                    else
+                    {
+                        Destroy(c.Go);
+                        _cars.RemoveAt(i);
+                        continue;
+                    }
+                }
+
+                Vector3 tan = c.Seg.EvalTangent(c.T) * (c.Forward ? 1f : -1f);
+                Vector3 side = Vector3.Cross(Vector3.up, tan).normalized;
+                c.Go.transform.position = c.Seg.Eval(c.T) + side * c.LaneOffset + Vector3.up * 0.12f;
+                if (tan.sqrMagnitude > 0.001f)
+                    c.Go.transform.rotation = Quaternion.LookRotation(tan);
+            }
+        }
+
+        public void RestoreSegmentPublic(SavedSplineRoadRecord rec)
+        {
+            if (rec == null) return;
+            RestoreSegment(rec);
+            WaterSewageManager.Instance?.MarkDirty();
+            PowerGridManager.Instance?.MarkDirty();
+        }
+
+        public bool RemoveSegmentMatching(SavedSplineRoadRecord rec)
+        {
+            if (rec == null) return false;
+            for (int i = _segments.Count - 1; i >= 0; i--)
+            {
+                var s = _segments[i];
+                if (s == null || s.NodeA == null || s.NodeB == null || (int)s.Type != rec.typeInt) continue;
+                bool matchFwd = Vector3.Distance(s.NodeA.Position, rec.posA) < 0.08f &&
+                                Vector3.Distance(s.NodeB.Position, rec.posB) < 0.08f;
+                bool matchRev = Vector3.Distance(s.NodeA.Position, rec.posB) < 0.08f &&
+                                Vector3.Distance(s.NodeB.Position, rec.posA) < 0.08f;
+                if (!matchFwd && !matchRev) continue;
+
+                UnregisterSegmentTiles(s);
+                s.NodeA.Connected.Remove(s);
+                s.NodeB.Connected.Remove(s);
+                for (int ci = _cars.Count - 1; ci >= 0; ci--)
+                {
+                    if (_cars[ci].Seg == s)
+                    {
+                        if (_cars[ci].Go != null) Destroy(_cars[ci].Go);
+                        _cars.RemoveAt(ci);
+                    }
+                }
+                if (s.RootGO != null) Destroy(s.RootGO);
+                _segments.RemoveAt(i);
+                PowerGridManager.Instance?.MarkDirty();
+                WaterSewageManager.Instance?.MarkDirty();
+                return true;
+            }
+            return false;
+        }
+
+        private void TryUpgradeRoadAtCursor(Vector3 pt)
+        {
+            // 1. Check nearby spline road segment
+            RoadSegment best = null;
+            float bestD = 2.2f;
+            foreach (var s in _segments)
+            {
+                for (int i = 0; i <= 8; i++)
+                {
+                    float d = Vector3.Distance(pt, s.Eval(i / 8f));
+                    if (d < bestD) { bestD = d; best = s; }
+                }
+            }
+
+            if (best != null)
+            {
+                if (best.Type == SelectedRoadType)
+                {
+                    CitySimulationManager.Instance?.Notify("Đoạn đường này đã đúng loại đang chọn!");
+                    return;
+                }
+                int diffCost = Mathf.Max(20, Mathf.RoundToInt(best.Length * (GetCostPerMeter(SelectedRoadType) - GetCostPerMeter(best.Type))));
+                if (CitySimulationManager.Instance != null && !CitySimulationManager.Instance.TrySpendBudget(diffCost))
+                    return;
+
+                var oldRec = new SavedSplineRoadRecord
+                {
+                    posA = best.NodeA.Position,
+                    ctrl = best.ControlPoint,
+                    posB = best.NodeB.Position,
+                    typeInt = (int)best.Type,
+                    isBridge = best.IsBridge
+                };
+                UnregisterSegmentTiles(best);
+                best.Type = SelectedRoadType;
+                RegisterSegmentTiles(best);
+                if (best.RootGO != null) Destroy(best.RootGO);
+                BuildSegmentVisual(best);
+                var newRec = new SavedSplineRoadRecord
+                {
+                    posA = best.NodeA.Position,
+                    ctrl = best.ControlPoint,
+                    posB = best.NodeB.Position,
+                    typeInt = (int)best.Type,
+                    isBridge = best.IsBridge
+                };
+                CityUndoManager.Instance?.RecordSplineUpgraded(oldRec, newRec, diffCost, $"Nâng cấp đường ({SelectedRoadType})");
+                CitySimulationManager.Instance?.Notify($"Đã nâng cấp đường lên [{SelectedRoadType}]! (-${diffCost:N0})");
+                return;
+            }
+
+            // 2. Otherwise upgrade grid road tile in place
+            var grid = CityGridManager.Instance;
+            if (grid == null) return;
+            var tile = grid.GetTile(Mathf.RoundToInt(pt.x / grid.TileSize), Mathf.RoundToInt(pt.z / grid.TileSize));
+            if (tile == null || !tile.IsRoad || tile.SplineRoadCount > 0) return;
+
+            ZoneType nextZone;
+            int cost;
+            if (tile.Zone == ZoneType.DirtRoad) { nextZone = ZoneType.SmallRoad; cost = 80; }
+            else if (tile.Zone == ZoneType.SmallRoad) { nextZone = ZoneType.AvenueRoad; cost = 200; }
+            else if (tile.Zone == ZoneType.AvenueRoad) { nextZone = ZoneType.HighwayRoad; cost = 250; }
+            else
+            {
+                CitySimulationManager.Instance?.Notify("Ô đường này đã ở cấp tối đa!");
+                return;
+            }
+
+            CityUndoManager.Instance?.BeginBatch($"Nâng cấp đường lưới ({nextZone})");
+            CityUndoManager.Instance?.CaptureTile(tile);
+            try
+            {
+                if (CitySimulationManager.Instance != null && !CitySimulationManager.Instance.TrySpendBudget(cost))
+                    return;
+                grid.ForceSetTile(tile.GridPos.x, tile.GridPos.y, nextZone, LandOwner.PublicCity);
+                CitySimulationManager.Instance?.Notify($"Đã nâng cấp ô đường lên [{nextZone}]! (-${cost:N0})");
+            }
+            finally
+            {
+                CityUndoManager.Instance?.EndBatch();
+            }
+        }
+
+        private void TryBulldozeSegmentAtCursor()
+        {
+            if (!TryGetCursorWorldPoint(out Vector3 pt, out _, out _, out _, out _)) return;
+            RoadSegment best = null;
+            float bestD = 2.0f;
+            foreach (var s in _segments)
+            {
+                for (int i = 0; i <= 8; i++)
+                {
+                    float d = Vector3.Distance(pt, s.Eval(i / 8f));
+                    if (d < bestD) { bestD = d; best = s; }
+                }
+            }
+            if (best == null) return;
+
+            var removedRec = new SavedSplineRoadRecord
+            {
+                posA = best.NodeA.Position,
+                ctrl = best.ControlPoint,
+                posB = best.NodeB.Position,
+                typeInt = (int)best.Type,
+                isBridge = best.IsBridge
+            };
+            int refund = Mathf.RoundToInt(best.Length * GetCostPerMeter(best.Type) * 0.5f);
+            UnregisterSegmentTiles(best);
+            best.NodeA.Connected.Remove(best);
+            best.NodeB.Connected.Remove(best);
+            for (int ci = _cars.Count - 1; ci >= 0; ci--)
+            {
+                if (_cars[ci].Seg == best)
+                {
+                    if (_cars[ci].Go != null) Destroy(_cars[ci].Go);
+                    _cars.RemoveAt(ci);
+                }
+            }
+            if (best.RootGO != null) Destroy(best.RootGO);
+            _segments.Remove(best);
+            CitySimulationManager.Instance?.AddBudget(refund);
+            CityUndoManager.Instance?.RecordSplineRemoved(removedRec, refund, best.IsBridge ? "Xóa Cầu Treo" : "Xóa đường tự do");
+            CitySimulationManager.Instance?.Notify($"Đã xóa đường cong! (+${refund:N0} hoàn tiền)");
+        }
+
+        private RoadNode GetOrCreateNode(Vector3 pos)
+        {
+            var existing = FindNearestNode(pos, SnapRadius);
+            if (existing != null) return existing;
+            var n = new RoadNode { Id = _nextId++, Position = pos };
+            _nodes.Add(n);
+            return n;
+        }
+
+        private RoadNode FindNearestNode(Vector3 pos, float radius)
+        {
+            RoadNode best = null;
+            float bestD = radius;
+            foreach (var n in _nodes)
+            {
+                float d = Vector3.Distance(n.Position, pos);
+                if (d < bestD) { bestD = d; best = n; }
+            }
+            return best;
+        }
+
+        private bool FindNearestSegmentPoint(Vector3 pos, float radius, out RoadSegment hitSeg, out float hitT, out Vector3 hitPt)
+        {
+            hitSeg = null;
+            hitT = 0f;
+            hitPt = pos;
+            float bestD = radius;
+            const int samples = 16;
+            foreach (var s in _segments)
+            {
+                if (s == null || s.NodeA == null || s.NodeB == null) continue;
+                for (int i = 2; i <= samples - 2; i++)
+                {
+                    float t = i / (float)samples;
+                    Vector3 p = s.Eval(t);
+                    float d = Vector3.Distance(p, pos);
+                    if (d < bestD)
+                    {
+                        bestD = d;
+                        hitSeg = s;
+                        hitT = t;
+                        hitPt = p;
+                    }
+                }
+            }
+            return hitSeg != null;
+        }
+
+        private RoadNode SplitSegmentAt(RoadSegment seg, float t, Vector3 splitPos)
+        {
+            if (seg == null || seg.NodeA == null || seg.NodeB == null) return null;
+            Vector3 p0 = seg.NodeA.Position;
+            Vector3 p1 = seg.ControlPoint;
+            Vector3 p2 = seg.NodeB.Position;
+
+            // De Casteljau quadratic Bezier subdivision
+            Vector3 q0 = Vector3.Lerp(p0, p1, t);
+            Vector3 q1 = Vector3.Lerp(p1, p2, t);
+            Vector3 r = Vector3.Lerp(q0, q1, t);
+
+            if (Vector3.Distance(r, p0) < 0.4f) return seg.NodeA;
+            if (Vector3.Distance(r, p2) < 0.4f) return seg.NodeB;
+
+            RoadNode oldA = seg.NodeA;
+            RoadNode oldB = seg.NodeB;
+            SplineRoadType segType = seg.Type;
+            bool segBridge = seg.IsBridge;
+
+            // Remove old segment cleanly
+            UnregisterSegmentTiles(seg);
+            oldA.Connected.Remove(seg);
+            oldB.Connected.Remove(seg);
+            for (int ci = _cars.Count - 1; ci >= 0; ci--)
+            {
+                if (_cars[ci].Seg == seg)
+                {
+                    if (_cars[ci].Go != null) Destroy(_cars[ci].Go);
+                    _cars.RemoveAt(ci);
+                }
+            }
+            if (seg.RootGO != null) Destroy(seg.RootGO);
+            _segments.Remove(seg);
+
+            RoadNode splitNode = new RoadNode { Id = _nextId++, Position = r };
+            _nodes.Add(splitNode);
+
+            var seg1 = new RoadSegment
+            {
+                Id = _nextId++,
+                NodeA = oldA,
+                NodeB = splitNode,
+                ControlPoint = q0,
+                Type = segType,
+                IsBridge = segBridge,
+                Length = Mathf.Max(0.5f, EstimateCurveLength(oldA.Position, q0, r))
+            };
+            var seg2 = new RoadSegment
+            {
+                Id = _nextId++,
+                NodeA = splitNode,
+                NodeB = oldB,
+                ControlPoint = q1,
+                Type = segType,
+                IsBridge = segBridge,
+                Length = Mathf.Max(0.5f, EstimateCurveLength(r, q1, oldB.Position))
+            };
+
+            oldA.Connected.Add(seg1);
+            splitNode.Connected.Add(seg1);
+            splitNode.Connected.Add(seg2);
+            oldB.Connected.Add(seg2);
+            _segments.Add(seg1);
+            _segments.Add(seg2);
+
+            RegisterSegmentTiles(seg1);
+            RegisterSegmentTiles(seg2);
+            BuildSegmentVisual(seg1);
+            BuildSegmentVisual(seg2);
+
+            return splitNode;
+        }
+
+        private bool IsBridgeSpan(Vector3 a, Vector3 ctrl, Vector3 b)
+        {
+            if (a.y < -0.5f || b.y < -0.5f) return false; // Subterranean tunnel!
+            if (CurrentElevation >= 1.2f || a.y >= 1.2f || b.y >= 1.2f) return true;
+            var grid = CityGridManager.Instance;
+            if (grid == null) return false;
+            for (int i = 1; i <= 5; i++)
+            {
+                float t = i / 6f;
+                float u = 1f - t;
+                Vector3 p = u * u * a + 2f * u * t * ctrl + t * t * b;
+                var tile = grid.GetTile(Mathf.RoundToInt(p.x / grid.TileSize), Mathf.RoundToInt(p.z / grid.TileSize));
+                if (tile != null && tile.IsWaterRiver) return true;
+            }
+            return false;
+        }
+
+        private float EstimateCurveLength(Vector3 a, Vector3 ctrl, Vector3 b)
+        {
+            float sum = 0f;
+            Vector3 prev = a;
+            for (int i = 1; i <= 10; i++)
+            {
+                float t = i / 10f;
+                float u = 1f - t;
+                Vector3 cur = u * u * a + 2f * u * t * ctrl + t * t * b;
+                sum += Vector3.Distance(prev, cur);
+                prev = cur;
+            }
+            return sum;
+        }
+
+        private bool TryGetCursorWorldPoint(out Vector3 pt, out RoadNode snappedNode, out bool snappedToGrid,
+            out RoadSegment snappedMidSeg, out float snappedMidT)
+        {
+            pt = Vector3.zero;
+            snappedNode = null;
+            snappedToGrid = false;
+            snappedMidSeg = null;
+            snappedMidT = 0f;
+            if (Camera.main == null) return false;
+            Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+            Plane ground = new Plane(Vector3.up, new Vector3(0f, 0.0f, 0f));
+            if (ground.Raycast(ray, out float enter))
+            {
+                pt = ray.GetPoint(enter);
+                var grid = CityGridManager.Instance;
+                CityTile tile = null;
+                if (grid != null)
+                {
+                    tile = grid.GetTile(Mathf.RoundToInt(pt.x / grid.TileSize), Mathf.RoundToInt(pt.z / grid.TileSize));
+                    if (tile != null && !tile.IsWaterRiver)
+                        pt.y = Mathf.Max(0f, tile.ElevationY);
+                }
+
+                Vector3 probe = new Vector3(pt.x, pt.y + CurrentElevation, pt.z);
+                snappedNode = FindNearestNode(probe, SnapRadius);
+                if (snappedNode != null)
+                    return true;
+
+                if (FindNearestSegmentPoint(probe, 2.0f, out RoadSegment hitSeg, out float hitT, out Vector3 hitPt))
+                {
+                    snappedMidSeg = hitSeg;
+                    snappedMidT = hitT;
+                    pt = hitPt;
+                    return true;
+                }
+
+                if (grid != null)
+                {
+                    CityTile bestGrid = null;
+                    float bestD = 1.6f;
+                    if (tile != null && tile.Zone != ZoneType.EmptyGrass && tile.IsRoad)
+                    {
+                        bestGrid = tile;
+                    }
+                    else if (tile != null)
+                    {
+                        Vector2Int[] dirs = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
+                        foreach (var d in dirs)
+                        {
+                            var n = grid.GetTile(tile.GridPos.x + d.x, tile.GridPos.y + d.y);
+                            if (n == null || n.Zone == ZoneType.EmptyGrass || !n.IsRoad) continue;
+                            Vector3 nc = new Vector3(n.GridPos.x * grid.TileSize, pt.y, n.GridPos.y * grid.TileSize);
+                            float dist = Vector3.Distance(new Vector3(pt.x, pt.y, pt.z), nc);
+                            if (dist < bestD) { bestD = dist; bestGrid = n; }
+                        }
+                    }
+
+                    if (bestGrid != null)
+                    {
+                        pt.x = bestGrid.GridPos.x * grid.TileSize;
+                        pt.z = bestGrid.GridPos.y * grid.TileSize;
+                        snappedToGrid = true;
+                    }
+                }
+                return true;
+            }
+            return false;
+        }
+
+        private bool IsBlockedByHUD()
+        {
+            if (CompensationSystem.Instance != null && CompensationSystem.Instance.HasPendingRequest) return true;
+            return CityHUDController.Instance != null && CityHUDController.Instance.IsPointerOverUI();
+        }
+    }
+}

@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 02cd92ae2ce8af24d842d2eb8cb03ed4, type: 3}
+  m_Name: CityPrefabProfile
+  m_EditorClassIdentifier: Assembly-CSharp::AgriSkyline3D.Visuals.CityPrefabProfile
+  CropStage1Sprout: {fileID: 4784348829441548914, guid: 5c3ce9325b3e94e4ea46b4cad7ae2a44, type: 3}
+  CropStage2Growing: {fileID: 2055749660122195187, guid: 126f808c06b20cf42a964b812bf3e6a7, type: 3}
+  CropStage3Ripe: {fileID: 8035756330603154426, guid: 56de6c5559ace384c9e8d1dc89573b98, type: 3}
+  HouseLv1Cottage: {fileID: 100000, guid: 66131d8838f42f545a30ce8606ce5365, type: 3}
+  HouseLv2Apartment: {fileID: 100000, guid: 921b4e33443ab5943afa3c4841e74cae, type: 3}
+  HouseLv3Skyscraper: {fileID: 100000, guid: 22106dc63dce41746ad234a91af2d657, type: 3}
+  AgriMarket: {fileID: 100000, guid: c3e95e72d6dba334594c3c5c37fcf18a, type: 3}
+  OfficeTower: {fileID: 100000, guid: 6a690a756dbd65141a09a3ad7fafacc4, type: 3}
+  TouristHotel: {fileID: 100000, guid: bc532b78ce09f234ea01da2deecfe035, type: 3}
+  CityPark: {fileID: 100000, guid: b74c48c2e73e17c418c9394124b75daf, type: 3}
+  WindTurbine: {fileID: 100002, guid: 0b6fafa63b69b174584365f2641586a4, type: 3}
+  WaterTower: {fileID: 8624116218910402449, guid: 45b9d5954cfba0843974a7ff319f832e, type: 3}
+  ForestTrees: {fileID: 2222111361404534124, guid: 88f2fd29f58b9734683512546acec310, type: 3}
+  AgriSilo: {fileID: 2767556043273380635, guid: bc0f28e5bc04ef54a9b56ebeae78ac48, type: 3}
+  FoodFactory: {fileID: 100000, guid: f6674c1362ba984468bc1e71a2323d66, type: 3}
+  BusStop: {fileID: 100000, guid: 8fa324388c16b5c4eac9846338b35b17, type: 3}
+  FireStation: {fileID: 919132149155446097, guid: 9225f647a79bc74409f66fffb558bdd1, type: 3}
+  Clinic: {fileID: 100000, guid: 5dd9f8de2583df543859013bcdc56639, type: 3}
+  Hospital: {fileID: 919132149155446097, guid: a7f3ccee7d323cd499a8417d7a8730ca, type: 3}
+  PoliceStation: {fileID: 919132149155446097, guid: 2a6e3d6656f74df49a8a0f495bf11201, type: 3}
+  Cemetery: {fileID: 919132149155446097, guid: 8e31d83dcb9e494488de7ab3c0a1e227, type: 3}
+  Crematorium: {fileID: 919132149155446097, guid: 413fb24f5498226458c2b06dbd359d49, type: 3}
+  ElementarySchool: {fileID: 919132149155446097, guid: 04af0b5a51ecb9b4f84c6ee34a00f41d, type: 3}
+  HighSchool: {fileID: 919132149155446097, guid: b13721cc6182dc446bc3bac9e7c70b9d, type: 3}
+  AgriUniversity: {fileID: 919132149155446097, guid: 6518b6b1d1fded84f83172ef5fcd02d3, type: 3}
+  Roundabout: {fileID: 919132149155446097, guid: 5bad20380e934484abc7c83475aa0b49, type: 3}
+  BusDepot: {fileID: 919132149155446097, guid: 5988f38a036ed774daac6d27aaf22f32, type: 3}
+  Substation: {fileID: 919132149155446097, guid: 9ac9c7a9dc7304740a2d8e6c0a1e116c, type: 3}
+  WaterPump: {fileID: 919132149155446097, guid: 9d25aff49fc9c4a4c83d1030ff40ea66, type: 3}
+  SewageOutlet: {fileID: 919132149155446097, guid: 6aefaf578fde393488010d97f899d128, type: 3}
+  WaterTreatment: {fileID: 919132149155446097, guid: 511be7ddcf8696c4ba82aa9230f435f1, type: 3}
+  Landfill: {fileID: 919132149155446097, guid: 64847ba6b78bb814a87eee261b788c00, type: 3}
+  CompostPlant: {fileID: 919132149155446097, guid: 017d6d645d38bfb45bf6fc4182d99279, type: 3}
+  CargoTerminal: {fileID: 919132149155446097, guid: 23936a6d2eea45940a162528b7fd13a6, type: 3}
+  NuclearPlant: {fileID: 919132149155446097, guid: c3e1d30be8568d34ebe72906128ec4a4, type: 3}
+  TrainStation: {fileID: 919132149155446097, guid: dbe9c11219a3c12429144808fca08fb4, type: 3}
+  RailTrack: {fileID: 919132149155446097, guid: 411d519a0c1eb0c439e6ed7dce26aba3, type: 3}
+  MetroStation: {fileID: 919132149155446097, guid: 7411b791907dfa642bdd93c8b0d62647, type: 3}
+  FerryPier: {fileID: 919132149155446097, guid: b3ceba643cf8a06459a577074eeb54b6, type: 3}
+  Overpass: {fileID: 919132149155446097, guid: a0fb0b5bc26123441bdf4b8d41ce0696, type: 3}
+  Underpass: {fileID: 919132149155446097, guid: a895c29de9259ac45841c32060eb4544, type: 3}
+  SeaTunnel: {fileID: 919132149155446097, guid: 16ff38aad249bd542b251d61358ae848, type: 3}
+  Train: {fileID: 919132149155446097, guid: 96a8eb20dfcce7e4fb686b21c5d7a355, type: 3}
+  Ferry: {fileID: 919132149155446097, guid: 76c8cde9d669be248a68855ab9d941c7, type: 3}
+  TollBooth: {fileID: 919132149155446097, guid: d42b8a204b4c2754daf5fc7e4247a390, type: 3}
+  HydroDam: {fileID: 919132149155446097, guid: 94cae631dae3dae4b886a65fd8cd7399, type: 3}
+  QuayWall: {fileID: 919132149155446097, guid: 318da4ed1bb7e8d4b954431dbbacec79, type: 3}
+  MayorStatue: {fileID: 919132149155446097, guid: afbf2463813583245ab9376bd0586928, type: 3}
+  ClockTower: {fileID: 919132149155446097, guid: 8996c8289b6200c4e9afae8db7c15ca7, type: 3}
+  FloatingMarket: {fileID: 919132149155446097, guid: 3ba5902b1d06e6d47a0995592c3990f9, type: 3}
+  CargoTruck: {fileID: 100000, guid: cffe1734bc43bcb47b6433ebca05c04c, type: 3}
+  CommuterCar: {fileID: 100000, guid: a119eb0fa059db34bbaef286c1af1696, type: 3}
+  Ambulance: {fileID: 100000, guid: 9b25e71fd5b7ac6469539d930c6dc2e6, type: 3}
+  PoliceCar: {fileID: 100000, guid: 1af0a2c8773f85c40bdb120f32cd8a8a, type: 3}
+  CityBus: {fileID: 100000, guid: 9500f0cdde0097a4aac35ced7c1935d7, type: 3}
+  FireTruck: {fileID: 919132149155446097, guid: e4bce8926fe53ed439f6711007c155de, type: 3}
+  GarbageTruck: {fileID: 919132149155446097, guid: feeb8de7a823eb84b8c376208768ce5b, type: 3}
+  Hearse: {fileID: 919132149155446097, guid: f52ee4514a9fc3b469e7e4cc8d6f164b, type: 3}

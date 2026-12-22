@@ -1,0 +1,425 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="CityHUD.uss" />
+    <ui:VisualElement name="root" class="cs-root" picking-mode="Ignore">
+
+        <!-- PAUSE FRAME -->
+        <ui:VisualElement name="pauseFrame" class="pause-frame hidden" picking-mode="Ignore" />
+
+        <!-- TOP-LEFT SINGLE-ROW INFO VIEWS BAR (CS2 Style) -->
+        <ui:VisualElement class="top-left-cluster">
+            <ui:Button name="btnInfoView" class="circle-btn" />
+            <ui:Button name="btnTrafficView" class="circle-btn" />
+            <ui:Button name="btnPowerView" class="circle-btn" />
+            <ui:Button name="btnWaterView" class="circle-btn" />
+            <ui:Button name="btnLandValView" class="circle-btn" />
+            <ui:Button name="btnPollView" class="circle-btn" />
+            <ui:VisualElement class="top-bar-sep" />
+            <ui:Button name="btnEconomyView" class="circle-btn" />
+            <ui:Button name="btnStatsView" class="circle-btn" />
+        </ui:VisualElement>
+
+        <!-- TOP-RIGHT UNIFIED UTILITY CAPSULE -->
+        <ui:VisualElement class="top-right-cluster">
+            <ui:Button name="btnQuickSearch" text="Tìm" class="mode-pill-btn" />
+            <ui:Button name="btnPhotoMode" text="Ảnh" class="mode-pill-btn" />
+            <ui:Button name="btnUndo" text="↶ Hoàn tác" class="mode-pill-btn undo-pill-btn disabled-pill" />
+            <ui:VisualElement class="top-bar-sep" />
+            <ui:Button name="btnHelpGear" class="circle-btn gear-btn" />
+        </ui:VisualElement>
+
+        <!-- CS2 INFO OVERLAY PANEL (Cleanly below top-left bar) -->
+        <ui:VisualElement name="infoPanel" class="info-panel hidden">
+            <ui:Label text="BÁO CÁO QUY HOẠCH ĐÔ THỊ" class="info-title" />
+            <ui:VisualElement name="infoBars" class="cs2-info-bars" />
+            <ui:Label name="lblInfoDetails" text="..." class="info-body" />
+        </ui:VisualElement>
+
+        <!-- BUILDING & ALERT DIAGNOSTIC INSPECTOR -->
+        <ui:VisualElement name="buildingInspector" class="building-inspector hidden">
+            <ui:VisualElement class="insp-header">
+                <ui:VisualElement class="insp-title-col">
+                    <ui:Label name="lblInspTitle" text="CÔNG TRÌNH" class="insp-title" />
+                    <ui:Label name="lblInspSub" text="Tọa độ (0, 0)" class="insp-sub" />
+                </ui:VisualElement>
+                <ui:Button name="btnInspClose" text="×" class="tut-close" />
+            </ui:VisualElement>
+            <ui:Label name="lblInspStats" text="..." class="insp-stats" />
+            <ui:VisualElement name="inspMeters" class="cs2-insp-meters" />
+            <ui:Label text="TÌNH TRẠNG &amp; HƯỚNG DẪN XỬ LÝ" class="insp-section-lbl" />
+            <ui:ScrollView name="inspProblems" class="insp-problems" />
+            <ui:Label name="lblInspVoice" text="" class="insp-voice" />
+        </ui:VisualElement>
+
+        <!-- CENTERED STATUS TOAST -->
+        <ui:Label name="lblToast" text="Chuột phải: Vuốt · Chuột trái: Xây · Cuộn: Zoom" class="cs-toast" picking-mode="Ignore" />
+
+        <!-- LIVE FLOATING BUILD COST BADGE -->
+        <ui:Label name="lblBuildCostPill" text="-$0" class="cs2-build-cost-pill hidden" picking-mode="Ignore" />
+
+        <!-- CS2 FLOATING ASSET DRAWER WITH LEFT VERTICAL TOOL RAIL -->
+        <ui:VisualElement name="subDrawerDock" class="sub-drawer-dock" picking-mode="Ignore">
+            <ui:VisualElement name="hoverGuideBox" class="cs2-hover-guide hidden" picking-mode="Ignore">
+                <ui:VisualElement class="hg-top-row" picking-mode="Ignore">
+                    <ui:Label name="lblHoverTitle" text="Đường 2 Làn" class="hg-title" picking-mode="Ignore" />
+                    <ui:Label name="lblHoverCost" text="$35/m" class="hg-cost" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label name="lblHoverDesc" text="..." class="hg-desc" picking-mode="Ignore" />
+                <ui:Label name="lblHoverControls" text="..." class="hg-controls" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="subDrawerWrap" class="sub-drawer-wrap hidden">
+                <ui:VisualElement class="drawer-top-bar">
+                    <ui:VisualElement name="subTabStrip" class="sub-tab-strip hidden" />
+                    <ui:Button name="btnDrawerClose" text="×" class="tut-close drawer-min-btn" />
+                </ui:VisualElement>
+                <ui:VisualElement class="drawer-header">
+                    <ui:Label name="lblDrawerCategory" text="ĐƯỜNG BỘ" class="drawer-cat-title" />
+                    <ui:Label name="lblDrawerSpec" text="Chọn công cụ để xây" class="drawer-spec-text" />
+                </ui:VisualElement>
+                <ui:VisualElement name="toolOptionsPanel" class="cs2-tool-options hidden" />
+                <ui:VisualElement name="subDrawer" class="sub-drawer-cards" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- CITIES: SKYLINES II FULL-WIDTH TWO-TIER UNIFIED BOTTOM BAR -->
+        <ui:VisualElement name="bottomDock" class="cs2-bottom-dock">
+            <ui:VisualElement class="cs2-unified-bar">
+
+                <!-- TIER 1: MILESTONE, EMBLEM + HORIZONTAL RCI, CATEGORY ICONS & BULLDOZER -->
+                <ui:VisualElement name="toolbarTier" class="cs2-bar-top-row">
+                    <ui:VisualElement class="cs2-tier1-left">
+                        <!-- Milestone Pill -->
+                        <ui:VisualElement class="cs2-milestone-pill">
+                            <ui:VisualElement class="cs2-milestone-top">
+                                <ui:Label name="lblMilestoneBadge" text="0" class="cs2-milestone-num" />
+                                <ui:VisualElement class="cs2-mini-sep" />
+                                <ui:Label name="lblMilestoneTitle" text="Khởi Tạo" class="cs2-milestone-title" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="cs2-xp-track">
+                                <ui:VisualElement name="milestoneFill" class="cs2-xp-fill" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Emblem + Horizontal 3-Row RCI Capsule -->
+                        <ui:VisualElement class="cs2-rci-capsule">
+                            <ui:VisualElement name="hudBrandEmblem" class="hud-brand-emblem" />
+                            <ui:VisualElement class="rci-h-stack">
+                                <ui:VisualElement class="rci-h-row">
+                                    <ui:VisualElement name="rciRes" class="rci-fill res" />
+                                    <ui:VisualElement name="rciResHigh" class="rci-fill res-high" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="rci-h-row">
+                                    <ui:VisualElement name="rciCom" class="rci-fill com" />
+                                    <ui:VisualElement name="rciOffice" class="rci-fill office" />
+                                </ui:VisualElement>
+                                <ui:VisualElement class="rci-h-row">
+                                    <ui:VisualElement name="rciAgri" class="rci-fill agri" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <!-- Center Build Category Strip -->
+                    <ui:VisualElement class="cs-cat-strip">
+                        <ui:Button name="catZones" class="cat-btn">
+                            <ui:VisualElement name="ico_catZones" class="cat-ico" />
+                            <ui:Label text="Nhà" class="cat-lbl" />
+                        </ui:Button>
+                        <ui:Button name="catRoads" class="cat-btn">
+                            <ui:VisualElement name="ico_catRoads" class="cat-ico" />
+                            <ui:Label text="Đường" class="cat-lbl" />
+                        </ui:Button>
+                        <ui:Button name="catPower" class="cat-btn">
+                            <ui:VisualElement name="ico_catPower" class="cat-ico" />
+                            <ui:Label text="Điện" class="cat-lbl" />
+                        </ui:Button>
+                        <ui:Button name="catWater" class="cat-btn">
+                            <ui:VisualElement name="ico_catWater" class="cat-ico" />
+                            <ui:Label text="Nước" class="cat-lbl" />
+                        </ui:Button>
+                        <ui:Button name="catAgri" class="cat-btn">
+                            <ui:VisualElement name="ico_catAgri" class="cat-ico" />
+                            <ui:Label text="Nông" class="cat-lbl" />
+                        </ui:Button>
+                        <ui:Button name="catGarbage" class="cat-btn">
+                            <ui:VisualElement name="ico_catGarbage" class="cat-ico" />
+                            <ui:Label text="Rác" class="cat-lbl" />
+                        </ui:Button>
+                        <ui:Button name="catServices" class="cat-btn">
+                            <ui:VisualElement name="ico_catServices" class="cat-ico" />
+                            <ui:Label text="Dịch Vụ" class="cat-lbl" />
+                        </ui:Button>
+                        <ui:Button name="catPark" class="cat-btn">
+                            <ui:VisualElement name="ico_catPark" class="cat-ico" />
+                            <ui:Label text="Xanh" class="cat-lbl" />
+                        </ui:Button>
+                        <ui:Button name="catPolicy" class="cat-btn">
+                            <ui:VisualElement name="ico_catPolicy" class="cat-ico" />
+                            <ui:Label text="Luật" class="cat-lbl" />
+                        </ui:Button>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="cs2-tier1-right">
+                        <!-- Right Bulldozer Button -->
+                        <ui:VisualElement class="cs-right-tools">
+                            <ui:Button name="btnBulldoze" class="bulldoze-btn">
+                                <ui:VisualElement name="ico_bulldoze" class="cat-ico" />
+                                <ui:Label text="Xe Ủi" class="cat-lbl" />
+                            </ui:Button>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- TIER 2: 5-CAPSULE SIMULATION & STATUS STRIP -->
+                <ui:VisualElement class="cs2-bar-bot-row">
+                    <ui:VisualElement class="cs2-tier2-left">
+                        <!-- Capsule 1: Play/Pause | Clock + Date | Speed -->
+                        <ui:VisualElement class="cs2-status-capsule time-capsule">
+                            <ui:Button name="btnPause" text="▶" class="cs2-speed-btn cs2-play-btn" />
+                            <ui:VisualElement class="cs2-mini-sep" />
+                            <ui:Button name="btnTimePhase" text="07:14" class="time-phase-btn phase-noon" />
+                            <ui:VisualElement name="dateBox" class="date-box running">
+                                <ui:Label name="lblDate" text="03/01/2027" class="date-label" />
+                            </ui:VisualElement>
+                            <ui:VisualElement class="cs2-mini-sep" />
+                            <ui:VisualElement class="cs2-speed-group">
+                                <ui:Button name="btnSpeed1" text="▸" class="cs2-speed-btn active" />
+                                <ui:Button name="btnSpeed2" text="▸▸" class="cs2-speed-btn" />
+                                <ui:Button name="btnSpeed3" text="▸▸▸" class="cs2-speed-btn" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+
+                        <!-- Capsule 2: Weather + Temp | Season -->
+                        <ui:VisualElement class="cs2-status-capsule weather-capsule">
+                            <ui:Button name="btnWeatherChip" text="☀ 22°C" class="cs2-weather-btn" />
+                            <ui:VisualElement class="cs2-mini-sep" />
+                            <ui:Button name="btnSeasonChip" text="Xuân" class="cs2-weather-btn" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <!-- Capsule 3: Centered Editable City Name -->
+                    <ui:VisualElement class="cs2-status-capsule city-capsule">
+                        <ui:TextField name="txtCityName" value="NEW AGRI CITY" class="city-name-input" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="cs2-tier2-right">
+                        <!-- Capsule 4: Population | Approval | Traffic -->
+                        <ui:VisualElement class="cs2-status-capsule pop-capsule">
+                            <ui:VisualElement name="ico_pop" class="capsule-ico" picking-mode="Ignore" />
+                            <ui:Label name="lblPop" text="0" class="pop-main" />
+                            <ui:VisualElement class="cs2-mini-sep" />
+                            <ui:Label name="lblApproval" text="88%" class="approval-short" />
+                            <ui:VisualElement class="cs2-mini-sep" />
+                            <ui:Label name="lblTrafficShort" text="GT 100%" class="traffic-short" />
+                        </ui:VisualElement>
+
+                        <!-- Capsule 5: Clickable Treasury / Budget Pill -->
+                        <ui:VisualElement class="cs2-status-capsule money-capsule">
+                            <ui:Button name="btnBudgetPanel" class="cs2-money-btn">
+                                <ui:VisualElement name="ico_money" class="capsule-ico" picking-mode="Ignore" />
+                                <ui:Label name="lblBudget" text="$70,000" class="money-main" picking-mode="Ignore" />
+                                <ui:Label name="lblDelta" text="+$180/ng" class="money-delta" picking-mode="Ignore" />
+                            </ui:Button>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- ECONOMY / TAXES / UTILITY BUDGET / BANK LOAN MODAL -->
+        <ui:VisualElement name="economyModal" class="modal-overlay hidden">
+            <ui:VisualElement class="modal-card econ-card">
+                <ui:Label text="TÀI CHÍNH ĐÔ THỊ: THUẾ, NGÂN SÁCH &amp; VAY VỐN" class="modal-title" />
+
+                <ui:VisualElement class="econ-row">
+                    <ui:Label name="lblTaxRes" text="Thuế Dân Cư: 9%" class="econ-label" />
+                    <ui:VisualElement class="econ-btns">
+                        <ui:Button name="btnTaxResDown" text="-1%" class="econ-step" />
+                        <ui:Button name="btnTaxResUp" text="+1%" class="econ-step" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="econ-row">
+                    <ui:Label name="lblTaxCom" text="Thuế Thương Mại: 9%" class="econ-label" />
+                    <ui:VisualElement class="econ-btns">
+                        <ui:Button name="btnTaxComDown" text="-1%" class="econ-step" />
+                        <ui:Button name="btnTaxComUp" text="+1%" class="econ-step" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="econ-row">
+                    <ui:Label name="lblTaxAgri" text="Thuế Nông Nghiệp: 9%" class="econ-label" />
+                    <ui:VisualElement class="econ-btns">
+                        <ui:Button name="btnTaxAgriDown" text="-1%" class="econ-step" />
+                        <ui:Button name="btnTaxAgriUp" text="+1%" class="econ-step" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="econ-sep" />
+
+                <ui:VisualElement class="econ-row">
+                    <ui:Label name="lblPowerBud" text="Ngân Sách Điện: 100%" class="econ-label" />
+                    <ui:VisualElement class="econ-btns">
+                        <ui:Button name="btnPowerBudDown" text="-10%" class="econ-step" />
+                        <ui:Button name="btnPowerBudUp" text="+10%" class="econ-step" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="econ-row">
+                    <ui:Label name="lblWaterBud" text="Ngân Sách Nước: 100%" class="econ-label" />
+                    <ui:VisualElement class="econ-btns">
+                        <ui:Button name="btnWaterBudDown" text="-10%" class="econ-step" />
+                        <ui:Button name="btnWaterBudUp" text="+10%" class="econ-step" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="econ-sep" />
+
+                <ui:VisualElement class="econ-row">
+                    <ui:TextField name="txtDist1" value="Quận 1" class="dist-name-input" />
+                    <ui:Label name="lblDist1Tax" text="9%" class="econ-label" />
+                    <ui:VisualElement class="econ-btns">
+                        <ui:Button name="btnDist1Down" text="-1%" class="econ-step" />
+                        <ui:Button name="btnDist1Up" text="+1%" class="econ-step" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="dist-policy-row">
+                    <ui:Button name="btnDist1Truck" text="Cấm tải" class="dist-chip" />
+                    <ui:Button name="btnDist1Eco" text="Tái chế" class="dist-chip" />
+                    <ui:Button name="btnDist1Bus" text="Buýt 0đ" class="dist-chip" />
+                    <ui:Button name="btnDist1Spec" text="Ngành: Chung" class="dist-chip spec" />
+                </ui:VisualElement>
+                <ui:VisualElement class="econ-row">
+                    <ui:TextField name="txtDist2" value="Quận 2" class="dist-name-input" />
+                    <ui:Label name="lblDist2Tax" text="9%" class="econ-label" />
+                    <ui:VisualElement class="econ-btns">
+                        <ui:Button name="btnDist2Down" text="-1%" class="econ-step" />
+                        <ui:Button name="btnDist2Up" text="+1%" class="econ-step" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="dist-policy-row">
+                    <ui:Button name="btnDist2Truck" text="Cấm tải" class="dist-chip" />
+                    <ui:Button name="btnDist2Eco" text="Tái chế" class="dist-chip" />
+                    <ui:Button name="btnDist2Bus" text="Buýt 0đ" class="dist-chip" />
+                    <ui:Button name="btnDist2Spec" text="Ngành: Chung" class="dist-chip spec" />
+                </ui:VisualElement>
+                <ui:VisualElement class="econ-row">
+                    <ui:TextField name="txtDist3" value="Quận 3" class="dist-name-input" />
+                    <ui:Label name="lblDist3Tax" text="9%" class="econ-label" />
+                    <ui:VisualElement class="econ-btns">
+                        <ui:Button name="btnDist3Down" text="-1%" class="econ-step" />
+                        <ui:Button name="btnDist3Up" text="+1%" class="econ-step" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="dist-policy-row">
+                    <ui:Button name="btnDist3Truck" text="Cấm tải" class="dist-chip" />
+                    <ui:Button name="btnDist3Eco" text="Tái chế" class="dist-chip" />
+                    <ui:Button name="btnDist3Bus" text="Buýt 0đ" class="dist-chip" />
+                    <ui:Button name="btnDist3Spec" text="Ngành: Chung" class="dist-chip spec" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="econ-sep" />
+
+                <ui:Label name="lblLoanInfo" text="Dư nợ Ngân hàng: $0 / $40,000 · Xuất khẩu: $0" class="econ-loan-info" />
+                <ui:VisualElement class="modal-buttons">
+                    <ui:Button name="btnTakeLoan" text="Vay $20,000" class="modal-btn fair" />
+                    <ui:Button name="btnRepayLoan" text="Trả $10,000" class="modal-btn forced" />
+                    <ui:Button name="btnEconClose" text="Đóng" class="modal-btn cancel" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- COMPENSATION / EMINENT DOMAIN MODAL -->
+        <ui:VisualElement name="compModal" class="modal-overlay hidden">
+            <ui:VisualElement class="modal-card">
+                <ui:Label text="HỘI ĐỒNG ĐỀN BÙ GIẢI PHÓNG MẶT BẰNG" class="modal-title" />
+                <ui:Label name="lblCompDesc" text="..." class="modal-desc" />
+                <ui:VisualElement class="modal-buttons">
+                    <ui:Button name="btnCompFair" text="Đền bù 100% (+Uy tín)" class="modal-btn fair" />
+                    <ui:Button name="btnCompForced" text="Cưỡng chế 45% (-12% Uy tín)" class="modal-btn forced" />
+                    <ui:Button name="btnCompCancel" text="Hủy Quy Hoạch" class="modal-btn cancel" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- ONBOARDING 5-STEP TUTORIAL CARD (Cleanly below top-left bar) -->
+        <ui:VisualElement name="tutorialCard" class="tutorial-card hidden">
+            <ui:VisualElement class="tut-header">
+                <ui:Label text="HƯỚNG DẪN NHANH" class="tut-title" />
+                <ui:Button name="btnTutClose" text="×" class="tut-close" />
+            </ui:VisualElement>
+            <ui:Label name="lblTutStep" text="Bước 1/5: Bấm icon Đường ở thanh dưới và vẽ 1 đoạn đường mới" class="tut-body" />
+        </ui:VisualElement>
+
+        <!-- CITY STATISTICS HISTORY MODAL -->
+        <ui:VisualElement name="statsModal" class="modal-overlay hidden">
+            <ui:VisualElement class="modal-card stats-card">
+                <ui:Label text="BIỂU ĐỒ THỐNG KÊ THÀNH PHỐ (16 NGÀY GẦN NHẤT)" class="modal-title" />
+                <ui:Label text="Dân số" class="stats-chart-lbl" />
+                <ui:VisualElement name="chartPop" class="stats-chart-box" />
+                <ui:Label text="Ngân sách ($)" class="stats-chart-lbl" />
+                <ui:VisualElement name="chartBudget" class="stats-chart-box" />
+                <ui:Label text="Thu nhập ròng hàng ngày ($)" class="stats-chart-lbl" />
+                <ui:VisualElement name="chartNet" class="stats-chart-box" />
+                <ui:VisualElement class="modal-buttons">
+                    <ui:Button name="btnStatsClose" text="Đóng" class="modal-btn cancel" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- QUICK SEARCH OVERLAY (Ctrl+F / Find It!) -->
+        <ui:VisualElement name="quickSearchBox" class="quick-search-box hidden">
+            <ui:VisualElement class="qs-header">
+                <ui:Label text="TÌM NHANH CÔNG TRÌNH (Ctrl+F)" class="tut-title" />
+                <ui:Button name="btnQsClose" text="×" class="tut-close" />
+            </ui:VisualElement>
+            <ui:TextField name="txtQuickSearch" value="" class="qs-input" />
+            <ui:ScrollView name="quickSearchResults" class="qs-results" />
+        </ui:VisualElement>
+
+        <!-- PHOTO MODE FLOATING BAR (H / F12) -->
+        <ui:VisualElement name="photoBar" class="photo-bar hidden">
+            <ui:Button name="btnPhotoTime" text="Ánh sáng" class="photo-btn" />
+            <ui:Button name="btnPhotoWeather" text="Thời tiết" class="photo-btn" />
+            <ui:Button name="btnPhotoLumina" text="Màu: Chuẩn" class="photo-btn" />
+            <ui:Button name="btnPhotoCapture" text="Chụp PNG (F12)" class="photo-btn capture" />
+            <ui:Button name="btnPhotoExit" text="Thoát (H)" class="photo-btn exit" />
+        </ui:VisualElement>
+
+        <!-- SETTINGS / SAVE / CONTROLS MODAL -->
+        <ui:VisualElement name="settingsModal" class="modal-overlay hidden">
+            <ui:VisualElement class="modal-card econ-card">
+                <ui:Label text="CÀI ĐẶT &amp; LƯU THÀNH PHỐ" class="modal-title" />
+                <ui:Label text="• Chuột phải kéo: Vuốt bản đồ  ·  Cuộn: Zoom  ·  Q/E hoặc Chuột giữa: Xoay&#10;• Bấm icon thanh dưới để xây  ·  Esc / Bấm lại icon: Thoát công cụ để xem nhà&#10;• B: Xe ủi  ·  X: Xóa phân ô  ·  Ctrl+Z / Ctrl+Y: Hoàn tác / Làm lại  ·  H: Chụp ảnh" class="modal-desc" />
+                <ui:VisualElement class="modal-buttons" style="margin-bottom: 10px;">
+                    <ui:Button name="btnSetSave" text="Lưu (F5)" class="modal-btn fair" />
+                    <ui:Button name="btnSetLoad" text="Tải lại (F9)" class="modal-btn menu-continue" />
+                </ui:VisualElement>
+                <ui:VisualElement class="modal-buttons settings-row-wrap">
+                    <ui:Button name="btnSetMute" text="Âm thanh: BẬT (M)" class="modal-btn cancel settings-chip-btn" />
+                    <ui:Button name="btnSetLockBorder" text="Khóa viền: TẮT" class="modal-btn cancel settings-chip-btn" />
+                    <ui:Button name="btnSetShrinkBorder" text="Thu hẹp viền" class="modal-btn cancel settings-chip-btn" />
+                    <ui:Button name="btnSetNewSeed" text="Đổi Seed (N)" class="modal-btn cancel settings-chip-btn" />
+                    <ui:Button name="btnSetClose" text="Đóng" class="modal-btn cancel settings-chip-btn" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- MAIN MENU / OPEN-WORLD BIOME SELECTION OVERLAY -->
+        <ui:VisualElement name="mainMenuModal" class="modal-overlay">
+            <ui:VisualElement class="modal-card menu-card">
+                <ui:VisualElement name="menuLogoBanner" class="menu-logo-banner" />
+                <ui:Label name="lblMenuSeed" text="Chọn vùng địa hình (84×84 Open Valley)" class="menu-subtitle" />
+                <ui:VisualElement class="map-size-segment">
+                    <ui:Button name="btnMapSmall" text="56×56 Gọn" class="map-size-btn" />
+                    <ui:Button name="btnMapMedium" text="84×84 Rộng" class="map-size-btn active" />
+                    <ui:Button name="btnMapLarge" text="112×112 Đại Đô Thị" class="map-size-btn" />
+                </ui:VisualElement>
+                <ui:VisualElement name="biomePickerGrid" class="biome-picker-grid" />
+                <ui:VisualElement class="menu-buttons">
+                    <ui:Button name="btnMenuPlay" text="Bắt đầu xây dựng" class="modal-btn fair menu-btn" />
+                    <ui:Button name="btnMenuContinue" text="Tiếp tục thành phố" class="modal-btn menu-btn menu-continue hidden" />
+                    <ui:Button name="btnMenuNewSeed" text="Đổi Seed ngẫu nhiên" class="modal-btn cancel menu-btn" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>
