@@ -102,6 +102,8 @@ namespace AgriSkyline3D.UI
         private bool _hasCachedFont = false;
         private FontDefinition _displayFontDef;
         private bool _hasDisplayFont = false;
+        private FontDefinition _telemetryFontDef;
+        private bool _hasTelemetryFont = false;
         private VisualElement _hudBrandEmblem;
         private float _displayedBudget;
         private float _displayedPop;
@@ -523,41 +525,44 @@ namespace AgriSkyline3D.UI
             _csRoot = _root.Q<VisualElement>("root");
             if (_csRoot != null) _csRoot.pickingMode = PickingMode.Ignore;
 
-            if (!_hasCachedFont && _root.style.unityFontDefinition.keyword != StyleKeyword.Undefined && _root.style.unityFontDefinition.keyword != StyleKeyword.Null)
+            if (!_hasCachedFont)
             {
-                var fd = _root.style.unityFontDefinition.value;
-                if (fd.font != null || fd.fontAsset != null)
-                {
-                    _cachedFontDef = fd;
-                    _hasCachedFont = true;
-                }
-            }
-            if (_hasCachedFont)
-            {
-                _root.style.unityFontDefinition = _cachedFontDef;
-            }
-            else
-            {
-                Font uiFont = Resources.Load<Font>("Fonts/BeVietnamPro-SemiBold")
-                           ?? Resources.Load<Font>("Fonts/BeVietnamPro-Bold")
+                Font uiFont = Resources.Load<Font>("Fonts/BricolageGrotesque-SemiBold")
+                           ?? Resources.Load<Font>("Fonts/BricolageGrotesque-Bold")
+                           ?? Resources.Load<Font>("Fonts/BeVietnamPro-SemiBold")
                            ?? Font.CreateDynamicFontFromOSFont("Segoe UI", 48)
                            ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 if (uiFont != null)
                 {
-                    FontAsset sdf = FontAsset.CreateFontAsset(uiFont, 48, 5, GlyphRenderMode.SDFAA, 1024, 1024);
+                    FontAsset sdf = FontAsset.CreateFontAsset(uiFont, 52, 5, GlyphRenderMode.SDFAA, 2048, 2048);
                     _cachedFontDef = sdf != null ? FontDefinition.FromSDFFont(sdf) : FontDefinition.FromFont(uiFont);
                     _hasCachedFont = true;
-                    _root.style.unityFontDefinition = _cachedFontDef;
                 }
             }
+            if (_hasCachedFont)
+                _root.style.unityFontDefinition = _cachedFontDef;
+
             if (!_hasDisplayFont)
             {
-                Font dispFont = Resources.Load<Font>("Fonts/Prata-Regular");
+                Font dispFont = Resources.Load<Font>("Fonts/Fraunces-Bold")
+                             ?? Resources.Load<Font>("Fonts/Prata-Regular");
                 if (dispFont != null)
                 {
-                    FontAsset dispSdf = FontAsset.CreateFontAsset(dispFont, 56, 5, GlyphRenderMode.SDFAA, 1024, 1024);
+                    FontAsset dispSdf = FontAsset.CreateFontAsset(dispFont, 60, 5, GlyphRenderMode.SDFAA, 2048, 2048);
                     _displayFontDef = dispSdf != null ? FontDefinition.FromSDFFont(dispSdf) : FontDefinition.FromFont(dispFont);
                     _hasDisplayFont = true;
+                }
+            }
+
+            if (!_hasTelemetryFont)
+            {
+                Font telFont = Resources.Load<Font>("Fonts/ChakraPetch-Bold")
+                            ?? Resources.Load<Font>("Fonts/BricolageGrotesque-Bold");
+                if (telFont != null)
+                {
+                    FontAsset telSdf = FontAsset.CreateFontAsset(telFont, 52, 5, GlyphRenderMode.SDFAA, 2048, 2048);
+                    _telemetryFontDef = telSdf != null ? FontDefinition.FromSDFFont(telSdf) : FontDefinition.FromFont(telFont);
+                    _hasTelemetryFont = true;
                 }
             }
 
@@ -843,11 +848,37 @@ namespace AgriSkyline3D.UI
 
             if (_hasDisplayFont)
             {
-                if (_lblBudget != null) _lblBudget.style.unityFontDefinition = _displayFontDef;
-                if (_txtCityName != null) _txtCityName.style.unityFontDefinition = _displayFontDef;
+                if (_txtCityName != null)
+                {
+                    _txtCityName.style.unityFontDefinition = _displayFontDef;
+                    var innerInput = _txtCityName.Q(className: "unity-base-text-field__input");
+                    if (innerInput != null) innerInput.style.unityFontDefinition = _displayFontDef;
+                }
+                if (_lblMilestoneTitle != null) _lblMilestoneTitle.style.unityFontDefinition = _displayFontDef;
                 if (_lblInspTitle != null) _lblInspTitle.style.unityFontDefinition = _displayFontDef;
-                foreach (var mt in _root.Query<Label>(className: "modal-title").ToList())
-                    mt.style.unityFontDefinition = _displayFontDef;
+                if (_lblDrawerCat != null) _lblDrawerCat.style.unityFontDefinition = _displayFontDef;
+                if (_lblToast != null) _lblToast.style.unityFontDefinition = _displayFontDef;
+                foreach (var cls in new[] { "modal-title", "info-title", "menu-subtitle", "biome-name" })
+                {
+                    foreach (var el in _root.Query<Label>(className: cls).ToList())
+                        el.style.unityFontDefinition = _displayFontDef;
+                }
+            }
+            if (_hasTelemetryFont)
+            {
+                if (_lblBudget != null) _lblBudget.style.unityFontDefinition = _telemetryFontDef;
+                if (_lblDelta != null) _lblDelta.style.unityFontDefinition = _telemetryFontDef;
+                if (_lblPop != null) _lblPop.style.unityFontDefinition = _telemetryFontDef;
+                if (_lblApproval != null) _lblApproval.style.unityFontDefinition = _telemetryFontDef;
+                if (_lblTrafficShort != null) _lblTrafficShort.style.unityFontDefinition = _telemetryFontDef;
+                if (_lblDate != null) _lblDate.style.unityFontDefinition = _telemetryFontDef;
+                if (_btnTimePhase != null) _btnTimePhase.style.unityFontDefinition = _telemetryFontDef;
+                if (_btnWeatherChip != null) _btnWeatherChip.style.unityFontDefinition = _telemetryFontDef;
+                if (_btnSeasonChip != null) _btnSeasonChip.style.unityFontDefinition = _telemetryFontDef;
+                if (_lblMilestoneBadge != null) _lblMilestoneBadge.style.unityFontDefinition = _telemetryFontDef;
+                if (_lblBuildCostPill != null) _lblBuildCostPill.style.unityFontDefinition = _telemetryFontDef;
+                foreach (var el in _root.Query<Label>(className: "card-cost").ToList())
+                    el.style.unityFontDefinition = _telemetryFontDef;
             }
 
             BindCategory("catRoads",    "tb_roads");
@@ -2071,6 +2102,7 @@ namespace AgriSkyline3D.UI
             var costLbl = new Label();
             costLbl.pickingMode = PickingMode.Ignore;
             costLbl.AddToClassList("card-cost");
+            if (_hasTelemetryFont) costLbl.style.unityFontDefinition = _telemetryFontDef;
             card.Add(costLbl);
 
             selectAction = null;
@@ -2218,7 +2250,12 @@ namespace AgriSkyline3D.UI
             if (_lblMilestoneBadge != null)
                 _lblMilestoneBadge.text = $"{sim.MilestoneTier}";
             if (_lblMilestoneTitle != null)
-                _lblMilestoneTitle.text = MilestoneSystem.Tiers[curTierIdx].title;
+            {
+                string mTitle = MilestoneSystem.Tiers[curTierIdx].title ?? "";
+                int parenIdx = mTitle.IndexOf(" (");
+                if (parenIdx > 0) mTitle = mTitle.Substring(0, parenIdx);
+                _lblMilestoneTitle.text = mTitle;
+            }
             if (_milestoneFill != null)
             {
                 float xpPct = 100f;

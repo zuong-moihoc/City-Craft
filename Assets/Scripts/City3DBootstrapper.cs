@@ -170,16 +170,19 @@ namespace AgriSkyline3D
 
                 if (uss != null) doc.rootVisualElement.styleSheets.Add(uss);
 
-                // High-resolution 48pt SDF FontAsset for razor-sharp Vietnamese text at all sizes!
-                Font osFont = Font.CreateDynamicFontFromOSFont("Segoe UI", 48);
-                if (osFont == null) osFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                if (osFont != null)
+                // Load primary expressive Vietnamese UI font (Bricolage Grotesque); CityHUDController layers Display & Telemetry voices
+                Font uiFont = Resources.Load<Font>("Fonts/BricolageGrotesque-SemiBold")
+                           ?? Resources.Load<Font>("Fonts/BricolageGrotesque-Bold")
+                           ?? Resources.Load<Font>("Fonts/BeVietnamPro-SemiBold")
+                           ?? Font.CreateDynamicFontFromOSFont("Segoe UI", 48)
+                           ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                if (uiFont != null)
                 {
-                    FontAsset sdfFont = FontAsset.CreateFontAsset(osFont, 48, 4, GlyphRenderMode.SDFAA, 1024, 1024);
+                    FontAsset sdfFont = FontAsset.CreateFontAsset(uiFont, 52, 5, GlyphRenderMode.SDFAA, 2048, 2048);
                     if (sdfFont != null)
                         doc.rootVisualElement.style.unityFontDefinition = FontDefinition.FromSDFFont(sdfFont);
                     else
-                        doc.rootVisualElement.style.unityFontDefinition = FontDefinition.FromFont(osFont);
+                        doc.rootVisualElement.style.unityFontDefinition = FontDefinition.FromFont(uiFont);
                 }
             }
 

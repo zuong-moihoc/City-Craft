@@ -560,6 +560,7 @@
     flex-grow: 1;
     flex-shrink: 1;
     flex-basis: 0;
+    min-width: 0;
     flex-direction: row;
     align-items: center;
     justify-content: flex-start;
@@ -570,6 +571,7 @@
     flex-grow: 1;
     flex-shrink: 1;
     flex-basis: 0;
+    min-width: 0;
     flex-direction: row;
     align-items: center;
     justify-content: flex-end;
@@ -583,9 +585,11 @@
     border-width: 1px;
     border-color: rgba(255, 255, 255, 0.08);
     height: 42px;
-    min-width: 156px;
-    padding: 0 12px;
-    margin-right: 8px;
+    min-width: 124px;
+    max-width: 162px;
+    padding: 0 10px;
+    margin-right: 6px;
+    overflow: hidden;
     flex-shrink: 0;
 }
 
@@ -597,7 +601,8 @@
 
 .cs2-milestone-num {
     color: #F5B841;
-    font-size: 13px;
+    font-size: 14px;
+    letter-spacing: 0.4px;
     -unity-font-style: bold;
     margin: 0;
     padding: 0;
@@ -607,8 +612,10 @@
 }
 
 .cs2-milestone-title {
-    color: #F1F5F9;
-    font-size: 11px;
+    color: #FFF6E5;
+    font-size: 12px;
+    letter-spacing: 0.3px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
     -unity-font-style: bold;
     margin: 0;
     padding: 0;
@@ -646,8 +653,8 @@
     border-width: 1px;
     border-color: rgba(255, 255, 255, 0.08);
     height: 42px;
-    padding: 4px 12px 4px 6px;
-    margin-right: 4px;
+    padding: 4px 9px 4px 5px;
+    margin-right: 2px;
     flex-shrink: 0;
 }
 
@@ -666,11 +673,11 @@
     flex-direction: column;
     justify-content: space-between;
     height: 22px;
-    width: 86px;
+    width: 72px;
 }
 
 .rci-h-row {
-    width: 86px;
+    width: 72px;
     height: 5px;
     border-radius: 3px;
     background-color: rgba(255, 255, 255, 0.10);
@@ -710,8 +717,10 @@
     border-radius: 5px;
     padding: 0 6px;
     margin: 0;
-    color: #F3F6FA;
-    font-size: 12px;
+    color: #FFF8EB;
+    font-size: 14px;
+    letter-spacing: 1.4px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
     -unity-font-style: bold;
     -unity-text-align: middle-center;
 }
@@ -764,7 +773,7 @@
     flex-grow: 0;
     flex-shrink: 0;
     justify-content: center;
-    margin: 0 8px;
+    margin: 0 4px;
 }
 
 .cs-right-tools {
@@ -783,10 +792,10 @@
 
 /* FRAMELESS SLEEK CATEGORY ICONS ON TRANSLUCENT BAR */
 .cat-btn {
-    width: 48px;
-    height: 48px;
-    min-width: 48px;
-    margin: 0 3px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    margin: 0 2px;
     padding: 0;
     border-radius: 10px;
     background-color: transparent;
@@ -812,10 +821,10 @@
 }
 
 .cat-ico {
-    width: 34px;
-    height: 34px;
-    min-width: 34px;
-    min-height: 34px;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
     flex-shrink: 0;
     -unity-background-scale-mode: scale-to-fit;
 }
@@ -825,9 +834,9 @@
 }
 
 .bulldoze-btn {
-    width: 48px;
-    height: 48px;
-    min-width: 48px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
     padding: 0;
     border-radius: 10px;
     background-color: rgba(251, 191, 36, 0.10);
@@ -877,28 +886,31 @@
 }
 
 .time-capsule {
-    min-width: 256px;
-    margin-right: 10px;
+    min-width: 212px;
+    margin-right: 6px;
+    padding: 0 6px;
 }
 
 .weather-capsule {
-    min-width: 136px;
+    min-width: 112px;
+    padding: 0 6px;
 }
 
 .city-capsule {
-    min-width: 204px;
+    min-width: 168px;
     justify-content: center;
-    padding: 0 10px;
+    padding: 0 8px;
 }
 
 .pop-capsule {
-    min-width: 196px;
+    min-width: 164px;
+    padding: 0 7px;
 }
 
 .money-capsule {
     padding: 0;
-    min-width: 192px;
-    margin-left: 10px;
+    min-width: 168px;
+    margin-left: 6px;
 }
 
 .capsule-ico {
@@ -930,8 +942,10 @@
 }
 
 .money-main {
-    color: #F3F6FA;
-    font-size: 14px;
+    color: #F8FAFC;
+    font-size: 15px;
+    letter-spacing: 0.5px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
     -unity-font-style: bold;
     margin: 0 6px 0 0;
     padding: 0;
@@ -939,7 +953,8 @@
 
 .money-delta {
     color: #4CD97B;
-    font-size: 10px;
+    font-size: 11px;
+    letter-spacing: 0.3px;
     -unity-font-style: bold;
     margin: 0;
     padding: 0;
@@ -948,6 +963,7 @@
 .pop-main {
     color: #F3F6FA;
     font-size: 12px;
+    letter-spacing: 0.4px;
     -unity-font-style: bold;
     margin: 0;
     padding: 0;
@@ -996,7 +1012,8 @@
     border-width: 0;
     border-color: transparent;
     color: #F1F5F9;
-    font-size: 11px;
+    font-size: 12px;
+    letter-spacing: 0.4px;
     -unity-font-style: bold;
 }
 
@@ -1030,7 +1047,11 @@
 
 .date-label {
     color: #CBD5E1;
-    font-size: 11px;
+    font-size: 12px;
+    letter-spacing: 0.4px;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-center;
     -unity-font-style: bold;
 }
 
@@ -1094,6 +1115,7 @@
 .modal-title {
     color: #221D17;
     font-size: 15px;
+    letter-spacing: 0.8px;
     -unity-font-style: bold;
     margin-bottom: 12px;
     padding-bottom: 8px;
