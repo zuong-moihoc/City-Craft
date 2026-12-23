@@ -110,6 +110,14 @@ namespace AgriSkyline3D.Map
             EnsureObjects(grid);
             RebuildHeightMesh(grid);
             RebuildBlendedTexture(grid);
+
+            bool overlayActive = IsAnyOverlayActive(grid);
+            _lastOverlayActive = overlayActive;
+            UpdateVisibility(grid, overlayActive);
+
+            bool zoningVisible = grid.ShowZoningOverlay && !overlayActive;
+            _lastZoningVisible = zoningVisible;
+            RebuildZoningGridOverlay(grid, zoningVisible);
         }
 
         private void EnsureObjects(CityGridManager grid)
@@ -140,17 +148,18 @@ namespace AgriSkyline3D.Map
                 var col = _waterGO.GetComponent<Collider>();
                 if (col != null) Destroy(col);
 
-                float mapW = grid.Width * grid.TileSize;
-                float mapH = grid.Height * grid.TileSize;
-                _waterGO.transform.position = new Vector3((grid.Width - 1) * 0.5f * grid.TileSize, -0.10f, (grid.Height - 1) * 0.5f * grid.TileSize);
                 _waterGO.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-                _waterGO.transform.localScale = new Vector3(mapW, mapH, 1f);
-
                 _waterMR = _waterGO.GetComponent<MeshRenderer>();
                 _waterMR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 _waterMR.receiveShadows = true;
                 _waterMR.sharedMaterial = CityAssetLoader.GetPaletteMaterial("SmoothRiverWater", new Color(0.14f, 0.46f, 0.68f), 0.86f, 0.22f);
             }
+
+            // Always sync water plane size/position so map size changes (56/84/112) stay aligned
+            float mapW = grid.Width * grid.TileSize;
+            float mapH = grid.Height * grid.TileSize;
+            _waterGO.transform.position = new Vector3((grid.Width - 1) * 0.5f * grid.TileSize, -0.10f, (grid.Height - 1) * 0.5f * grid.TileSize);
+            _waterGO.transform.localScale = new Vector3(mapW, mapH, 1f);
         }
 
         private void RebuildHeightMesh(CityGridManager grid)

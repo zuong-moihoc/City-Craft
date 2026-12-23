@@ -489,6 +489,8 @@ namespace AgriSkyline3D.Map
                     tile.ElevationY = elevY;
                     tile.HasWildForest = forest;
                     tile.GroundRenderer = go.GetComponent<Renderer>();
+                    if (SmoothTerrainMesh.Instance != null)
+                        tile.GroundRenderer.enabled = false;
                     _tiles[x, y] = tile;
                 }
             }
