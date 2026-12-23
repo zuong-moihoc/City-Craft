@@ -822,10 +822,10 @@ namespace AgriSkyline3D.Environment
                 default:
                     leaf       = new Color(0.24f, 0.66f, 0.28f);
                     leafBright = new Color(0.42f, 0.82f, 0.32f);
-                    grass      = new Color(0.28f, 0.40f, 0.18f);
-                    fertile    = new Color(0.36f, 0.44f, 0.14f);
-                    hill       = new Color(0.24f, 0.38f, 0.18f);
-                    mtnGround  = new Color(0.30f, 0.44f, 0.23f);
+                    grass      = new Color(0.31f, 0.55f, 0.23f);
+                    fertile    = new Color(0.26f, 0.52f, 0.20f);
+                    hill       = new Color(0.35f, 0.62f, 0.24f);
+                    mtnGround  = new Color(0.26f, 0.46f, 0.19f);
                     sidewalk   = new Color(0.76f, 0.78f, 0.80f);
                     asphalt    = new Color(0.20f, 0.22f, 0.26f);
                     break;
@@ -835,6 +835,13 @@ namespace AgriSkyline3D.Environment
             TintSharedPalette("LeafBright", leafBright);
             TintSharedPalette("GrassYard", Color.Lerp(grass, leafBright, 0.28f));
             TintSharedPalette("SkylinesOliveGrass", grass);
+            // Keep custom 3D hill/mountain skirts & pines 100% color-matched to the seasonal ground!
+            TintSharedPalette("HillMeadow", mtnGround);
+            TintSharedPalette("HillGrass", hill);
+            TintSharedPalette("MeadowSun", Color.Lerp(hill, leafBright, 0.45f));
+            TintSharedPalette("PineDark", season == SeasonType.Winter ? new Color(0.48f, 0.60f, 0.64f) : Color.Lerp(leaf, new Color(0.10f, 0.28f, 0.18f), 0.55f));
+            TintSharedPalette("PineBright", season == SeasonType.Winter ? new Color(0.76f, 0.84f, 0.90f) : Color.Lerp(leafBright, new Color(0.18f, 0.46f, 0.24f), 0.45f));
+            TintSharedPalette("MossRock", season == SeasonType.Winter ? new Color(0.78f, 0.84f, 0.90f) : Color.Lerp(mtnGround, new Color(0.42f, 0.45f, 0.42f), 0.50f));
             TintSharedPalette("PlainTrop", Color.Lerp(grass, new Color(0.24f, 0.50f, 0.22f), 0.35f));
             TintSharedPalette("PlainAlpine", Color.Lerp(grass, new Color(0.30f, 0.40f, 0.28f), 0.35f));
             TintSharedPalette("PlainAutumn", Color.Lerp(grass, new Color(0.48f, 0.42f, 0.18f), 0.35f));

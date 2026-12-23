@@ -1,6 +1,6 @@
 # Shared Stylized Low-Poly Terrain Palette v2
 newmtl MeadowSun
-Kd 0.4600 0.7500 0.3000
+Kd 0.4500 0.7400 0.2900
 Ka 0.1400 0.1400 0.1400
 Ks 0.0600 0.0600 0.0600
 Ns 14.0
@@ -8,7 +8,7 @@ d 1.0
 map_Kd Colors_Palette.png
 
 newmtl HillGrass
-Kd 0.3400 0.6100 0.2400
+Kd 0.3500 0.6200 0.2400
 Ka 0.1400 0.1400 0.1400
 Ks 0.0600 0.0600 0.0600
 Ns 14.0
@@ -16,7 +16,7 @@ d 1.0
 map_Kd Colors_Palette.png
 
 newmtl HillMeadow
-Kd 0.2400 0.4500 0.1800
+Kd 0.2600 0.4600 0.1900
 Ka 0.1400 0.1400 0.1400
 Ks 0.0600 0.0600 0.0600
 Ns 14.0

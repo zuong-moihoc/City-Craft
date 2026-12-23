@@ -24,6 +24,7 @@ vt 0.89130 0.50000
 vt 0.93478 0.50000
 vt 0.97826 0.50000
 o StoneWall_Pass_RetainingWall
+g StoneWall_Pass_RetainingWall
 usemtl StoneWall
 v -0.5750 -2.1250 -2.0000
 v -0.5750 0.0250 -2.0000
@@ -86,6 +87,7 @@ v -0.5750 -2.1250 2.0000
 vn 0.0000 -1.0000 0.0000
 f 34/15/12 35/15/12 36/15/12
 o StoneDark_Pass_RetainingWall
+g StoneDark_Pass_RetainingWall
 usemtl StoneDark
 v -0.5700 -2.2000 -2.0100
 v -0.5700 -1.5200 -2.0100
@@ -448,6 +450,7 @@ v 0.4900 -1.7100 1.1400
 vn 0.0000 -1.0000 0.0000
 f 250/17/84 251/17/84 252/17/84
 o Sidewalk_Pass_RetainingWall
+g Sidewalk_Pass_RetainingWall
 usemtl Sidewalk
 v -0.6500 0.0300 -2.0300
 v -0.6500 0.2500 -2.0300
@@ -510,6 +513,7 @@ v -0.6500 0.0300 2.0300
 vn 0.0000 -1.0000 0.0000
 f 286/18/96 287/18/96 288/18/96
 o StoneLight_Pass_RetainingWall
+g StoneLight_Pass_RetainingWall
 usemtl StoneLight
 v 0.4800 -0.0700 -1.8000
 v 0.4800 0.1100 -1.8000
@@ -992,6 +996,7 @@ v 0.5100 -0.3800 0.1000
 vn 0.0000 -1.0000 0.0000
 f 574/16/192 575/16/192 576/16/192
 o MetalDark_Pass_RetainingWall
+g MetalDark_Pass_RetainingWall
 usemtl MetalDark
 v 0.5700 -1.6000 -0.9200
 v 0.5700 -1.3600 -0.9200

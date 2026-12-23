@@ -121,7 +121,13 @@ namespace AgriSkyline3D.Visuals
                 }
                 else
                 {
-                    mr.sharedMaterial = ResolveGroupMaterial(n, bodyTint);
+                    Material resolved = ResolveGroupMaterial(n, bodyTint);
+                    if (mr.sharedMaterial != null && resolved == GetPaletteMaterial("DefaultWhite", new Color(0.9f, 0.9f, 0.9f)))
+                    {
+                        string matName = mr.sharedMaterial.name.Replace(" (Instance)", "");
+                        resolved = ResolveGroupMaterial(matName + "_", bodyTint);
+                    }
+                    mr.sharedMaterial = resolved;
                 }
             }
         }

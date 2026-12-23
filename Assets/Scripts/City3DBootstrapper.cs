@@ -114,7 +114,7 @@ namespace AgriSkyline3D
             valley.transform.position = new Vector3(55f, -0.48f, 55f);
             valley.transform.localScale = new Vector3(360f, 0.1f, 360f);
             Destroy(valley.GetComponent<Collider>());
-            valley.GetComponent<Renderer>().sharedMaterial = CityAssetLoader.GetPaletteMaterial("SkylinesOliveGrass", new Color(0.28f, 0.36f, 0.16f), 0.05f);
+            valley.GetComponent<Renderer>().sharedMaterial = CityAssetLoader.GetPaletteMaterial("SkylinesOliveGrass", new Color(0.30f, 0.52f, 0.22f), 0.05f);
         }
 
         private void EnsureSkylineCamera()

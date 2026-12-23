@@ -24,6 +24,7 @@ vt 0.89130 0.50000
 vt 0.93478 0.50000
 vt 0.97826 0.50000
 o MossRock_Rock_Natural_02
+g MossRock_Rock_Natural_02
 usemtl MossRock
 v -1.3204 1.7976 0.1001
 v -1.6615 1.1793 0.4748
@@ -181,6 +182,7 @@ v -0.4026 0.0784 -1.4370
 vn -0.7219 0.6834 -0.1086
 f 91/7/31 92/7/31 93/7/31
 o CliffWarm_Rock_Natural_02
+g CliffWarm_Rock_Natural_02
 usemtl CliffWarm
 v -1.7506 0.3557 0.7393
 v -1.1324 0.8401 0.9903
@@ -198,6 +200,7 @@ v 1.4234 -0.1721 0.8708
 vn 0.4478 -0.6557 0.6079
 f 100/12/34 101/12/34 102/12/34
 o CliffSun_Rock_Natural_02
+g CliffSun_Rock_Natural_02
 usemtl CliffSun
 v -0.4442 1.2302 0.8964
 v -0.9444 1.6886 0.5807
@@ -345,6 +348,7 @@ v 0.4570 -0.2800 -0.6960
 vn 0.6294 -0.4112 0.6594
 f 187/8/63 188/8/63 189/8/63
 o AlpineRock_Rock_Natural_02
+g AlpineRock_Rock_Natural_02
 usemtl AlpineRock
 v -1.6615 1.1793 0.4748
 v -1.1324 0.8401 0.9903
@@ -407,6 +411,7 @@ v 0.7389 0.0572 -0.7548
 vn 0.7502 -0.5683 0.3381
 f 223/9/75 224/9/75 225/9/75
 o MeadowSun_Rock_Natural_02
+g MeadowSun_Rock_Natural_02
 usemtl MeadowSun
 v -0.4442 1.2302 0.8964
 v -0.2264 1.6747 0.3801
@@ -499,6 +504,7 @@ v 0.1457 0.3960 1.3480
 vn 0.0197 0.4058 -0.9138
 f 277/1/93 278/1/93 279/1/93
 o CliffShadow_Rock_Natural_02
+g CliffShadow_Rock_Natural_02
 usemtl CliffShadow
 v -1.3204 1.7976 0.1001
 v -1.0899 1.5543 -0.3706
@@ -951,6 +957,7 @@ v 0.0817 0.6058 -1.3377
 vn -0.4279 0.5306 -0.7317
 f 547/10/183 548/10/183 549/10/183
 o HillGrass_Rock_Natural_02
+g HillGrass_Rock_Natural_02
 usemtl HillGrass
 v 0.1842 -0.0500 1.0936
 v 0.1158 -0.0500 1.2064

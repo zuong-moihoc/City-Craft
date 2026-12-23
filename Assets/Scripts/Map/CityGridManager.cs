@@ -2216,12 +2216,23 @@ namespace AgriSkyline3D.Map
                 bool isAnchor = (Mathf.Abs(tile.GridPos.x) % 3 == 0 && Mathf.Abs(tile.GridPos.y) % 3 == 0);
                 if (isAnchor && !HasRoadNear(2))
                 {
+                    float minFootY = worldPos.y;
+                    for (int dy = -2; dy <= 2; dy++)
+                    {
+                        for (int dx = -2; dx <= 2; dx++)
+                        {
+                            var nb = GetTile(tile.GridPos.x + dx, tile.GridPos.y + dy);
+                            if (nb != null && !nb.IsWaterRiver && nb.ElevationY < minFootY)
+                                minFootY = nb.ElevationY;
+                        }
+                    }
+                    Vector3 spawnPos = new Vector3(worldPos.x, Mathf.Min(worldPos.y - 0.55f, minFootY - 0.15f), worldPos.z);
                     string mtnPath = mtnModels[Mathf.FloorToInt(h1 * mtnModels.Length) % mtnModels.Length];
-                    var mtn = CityAssetLoader.SpawnModel(null, mtnPath, group.transform, worldPos + Vector3.down * 0.35f, h2 * 360f);
+                    var mtn = CityAssetLoader.SpawnModel(null, mtnPath, group.transform, spawnPos, h2 * 360f);
                     if (mtn != null)
                     {
                         float sXZ = Mathf.Lerp(0.42f, 0.64f, h3);
-                        float sY = Mathf.Lerp(0.48f, 0.78f, h4);
+                        float sY = Mathf.Lerp(0.58f, 0.88f, h4);
                         mtn.transform.localScale = new Vector3(sXZ, sY, sXZ);
                     }
                 }
@@ -2286,9 +2297,20 @@ namespace AgriSkyline3D.Map
 
                 if (isAnchor && !roadNear)
                 {
+                    float minFootY = worldPos.y;
+                    for (int dy = -2; dy <= 2; dy++)
+                    {
+                        for (int dx = -2; dx <= 2; dx++)
+                        {
+                            var nb = GetTile(tile.GridPos.x + dx, tile.GridPos.y + dy);
+                            if (nb != null && !nb.IsWaterRiver && nb.ElevationY < minFootY)
+                                minFootY = nb.ElevationY;
+                        }
+                    }
+                    Vector3 spawnPos = new Vector3(worldPos.x, Mathf.Min(worldPos.y - 0.35f, minFootY - 0.12f), worldPos.z);
                     string[] hillModels = { "Models/Terrain/Hill_Green_01", "Models/Terrain/Hill_Green_02", "Models/Terrain/Hill_Green_03" };
                     string hillPath = hillModels[Mathf.FloorToInt(h1 * hillModels.Length) % hillModels.Length];
-                    var hill = CityAssetLoader.SpawnModel(null, hillPath, transform, worldPos + Vector3.down * 0.18f, h2 * 360f);
+                    var hill = CityAssetLoader.SpawnModel(null, hillPath, transform, spawnPos, h2 * 360f);
                     if (hill != null)
                     {
                         float hs = Mathf.Lerp(0.38f, 0.54f, h3);

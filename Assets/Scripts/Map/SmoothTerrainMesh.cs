@@ -279,14 +279,14 @@ namespace AgriSkyline3D.Map
 
         private void RebuildBlendedTexture(CityGridManager grid)
         {
-            const int texSize = 384;
+            const int texSize = 512;
             if (_terrainTex == null)
             {
                 _terrainTex = new Texture2D(texSize, texSize, TextureFormat.RGBA32, mipChain: true)
                 {
                     wrapMode = TextureWrapMode.Clamp,
                     filterMode = FilterMode.Bilinear,
-                    anisoLevel = 4
+                    anisoLevel = 8
                 };
             }
 
@@ -360,8 +360,15 @@ namespace AgriSkyline3D.Map
                         }
                     }
 
-                    // Subtle organic soil/grass grain breaks up flat low-poly uniformity
-                    float grain = (Mathf.PerlinNoise(gx * 2.3f + 3.1f, gz * 2.3f + 9.4f) - 0.5f) * 0.06f;
+                    // Subtle sunlit meadow dappling + fine grass grain (no muddy flat olive!)
+                    float dapple = (Mathf.PerlinNoise(gx * 0.24f + 7.2f, gz * 0.24f + 3.9f) - 0.5f);
+                    if (season != SeasonType.Winter && !isDry && ct != null && !ct.IsWaterRiver && ct.Terrain != TerrainKind.SandBank)
+                    {
+                        c.r = Mathf.Clamp01(c.r + dapple * 0.06f);
+                        c.g = Mathf.Clamp01(c.g + dapple * 0.09f);
+                        c.b = Mathf.Clamp01(c.b + dapple * 0.02f);
+                    }
+                    float grain = (Mathf.PerlinNoise(gx * 2.6f + 3.1f, gz * 2.6f + 9.4f) - 0.5f) * 0.055f;
                     c.r = Mathf.Clamp01(c.r + grain);
                     c.g = Mathf.Clamp01(c.g + grain);
                     c.b = Mathf.Clamp01(c.b + grain * 0.7f);
@@ -386,53 +393,52 @@ namespace AgriSkyline3D.Map
 
         private static Color GetTileSurfaceColor(CityTile t, SeasonType season)
         {
-            if (t == null) return new Color(0.28f, 0.40f, 0.18f);
+            if (t == null) return new Color(0.30f, 0.53f, 0.22f);
 
             if (t.IsWaterRiver)
                 return new Color(0.46f, 0.42f, 0.30f); // Submerged sandy riverbed
 
             if (t.Terrain == TerrainKind.SandBank)
                 return season == SeasonType.Winter
-                    ? new Color(0.72f, 0.74f, 0.72f)
-                    : (t.Biome == BiomeKind.DryCanyon ? new Color(0.76f, 0.58f, 0.36f) : new Color(0.70f, 0.62f, 0.42f));
+                    ? new Color(0.76f, 0.80f, 0.84f)
+                    : (t.Biome == BiomeKind.DryCanyon ? new Color(0.78f, 0.60f, 0.36f) : new Color(0.76f, 0.67f, 0.44f));
 
             if (season == SeasonType.Winter)
             {
-                if (t.Terrain == TerrainKind.FertileLoam) return new Color(0.58f, 0.64f, 0.68f);
-                if (t.Terrain == TerrainKind.Hill || t.Terrain == TerrainKind.Mountain) return new Color(0.76f, 0.82f, 0.90f);
-                return new Color(0.82f, 0.88f, 0.94f);
+                if (t.Terrain == TerrainKind.FertileLoam) return new Color(0.72f, 0.78f, 0.84f);
+                if (t.Terrain == TerrainKind.Hill || t.Terrain == TerrainKind.Mountain) return new Color(0.82f, 0.88f, 0.94f);
+                return new Color(0.86f, 0.91f, 0.96f);
             }
 
             if (season == SeasonType.Autumn)
             {
-                if (t.Terrain == TerrainKind.FertileLoam) return new Color(0.48f, 0.38f, 0.16f);
-                if (t.Terrain == TerrainKind.Hill || t.Terrain == TerrainKind.Mountain) return new Color(0.44f, 0.36f, 0.18f);
-                return new Color(0.46f, 0.42f, 0.18f);
+                if (t.Terrain == TerrainKind.FertileLoam) return new Color(0.50f, 0.40f, 0.17f);
+                if (t.Terrain == TerrainKind.Hill || t.Terrain == TerrainKind.Mountain) return new Color(0.46f, 0.38f, 0.18f);
+                return new Color(0.50f, 0.45f, 0.20f);
             }
 
             if (t.Terrain == TerrainKind.FertileLoam)
-                return t.Biome == BiomeKind.TropicalDelta ? new Color(0.24f, 0.48f, 0.16f) : new Color(0.36f, 0.44f, 0.14f);
+                return t.Biome == BiomeKind.TropicalDelta ? new Color(0.24f, 0.54f, 0.19f) : new Color(0.26f, 0.52f, 0.20f);
 
             if (t.Terrain == TerrainKind.Mountain)
             {
                 if (t.Biome == BiomeKind.DryCanyon)
-                    return t.ElevationY >= 5.5f ? new Color(0.72f, 0.52f, 0.36f) : new Color(0.54f, 0.36f, 0.22f);
-                if (t.ElevationY >= 6.0f) return new Color(0.86f, 0.90f, 0.95f); // Snow-capped alpine peak
-                if (t.ElevationY >= 4.2f) return new Color(0.46f, 0.48f, 0.52f); // Exposed granite rock face
-                return new Color(0.32f, 0.38f, 0.28f);                           // Mossy alpine slope
+                    return t.ElevationY >= 4.2f ? new Color(0.68f, 0.49f, 0.34f) : new Color(0.54f, 0.36f, 0.22f);
+                if (t.ElevationY >= 4.2f) return new Color(0.46f, 0.49f, 0.53f); // Matches AlpineRock
+                return new Color(0.26f, 0.46f, 0.19f);                           // Matches HillMeadow 1:1!
             }
 
             if (t.Terrain == TerrainKind.Hill)
-                return t.Biome == BiomeKind.DryCanyon ? new Color(0.60f, 0.44f, 0.24f) : new Color(0.28f, 0.42f, 0.21f);
+                return t.Biome == BiomeKind.DryCanyon ? new Color(0.62f, 0.46f, 0.25f) : new Color(0.35f, 0.62f, 0.24f); // Matches HillGrass 1:1!
 
             switch (t.Biome)
             {
-                case BiomeKind.TropicalDelta:   return new Color(0.26f, 0.54f, 0.22f);
-                case BiomeKind.AlpineHighlands: return new Color(0.30f, 0.42f, 0.26f);
-                case BiomeKind.DryCanyon:       return new Color(0.62f, 0.52f, 0.28f);
-                case BiomeKind.AutumnForest:    return new Color(0.46f, 0.42f, 0.18f);
-                case BiomeKind.HighlandPlateau: return t.ElevationY >= 0.8f ? new Color(0.38f, 0.44f, 0.30f) : new Color(0.30f, 0.46f, 0.24f);
-                default:                        return new Color(0.28f, 0.38f, 0.18f);
+                case BiomeKind.TropicalDelta:   return new Color(0.28f, 0.58f, 0.23f);
+                case BiomeKind.AlpineHighlands: return new Color(0.30f, 0.49f, 0.26f);
+                case BiomeKind.DryCanyon:       return new Color(0.66f, 0.54f, 0.29f);
+                case BiomeKind.AutumnForest:    return new Color(0.50f, 0.45f, 0.20f);
+                case BiomeKind.HighlandPlateau: return t.ElevationY >= 0.8f ? new Color(0.36f, 0.56f, 0.26f) : new Color(0.31f, 0.55f, 0.23f);
+                default:                        return new Color(0.31f, 0.55f, 0.23f);
             }
         }
 
