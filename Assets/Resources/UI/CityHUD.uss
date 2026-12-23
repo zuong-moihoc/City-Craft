@@ -256,7 +256,9 @@
     border-bottom-width: 3px;
     border-bottom-color: #B87D22;
     color: #FCE7B2;
-    font-size: 12px;
+    font-size: 13px;
+    letter-spacing: 0.6px;
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.85);
     -unity-font-style: bold;
 }
 
@@ -585,8 +587,8 @@
     border-width: 1px;
     border-color: rgba(255, 255, 255, 0.08);
     height: 42px;
-    min-width: 124px;
-    max-width: 162px;
+    min-width: 136px;
+    max-width: 176px;
     padding: 0 10px;
     margin-right: 6px;
     overflow: hidden;
@@ -600,9 +602,12 @@
 }
 
 .cs2-milestone-num {
-    color: #F5B841;
-    font-size: 14px;
+    color: #FFD147;
+    font-size: 16px;
     letter-spacing: 0.4px;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgba(12, 16, 22, 0.92);
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.85);
     -unity-font-style: bold;
     margin: 0;
     padding: 0;
@@ -612,10 +617,12 @@
 }
 
 .cs2-milestone-title {
-    color: #FFF6E5;
-    font-size: 12px;
-    letter-spacing: 0.3px;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+    color: #FFF5D6;
+    font-size: 13px;
+    letter-spacing: 0.6px;
+    -unity-text-outline-width: 0.8px;
+    -unity-text-outline-color: rgba(12, 16, 22, 0.88);
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.80);
     -unity-font-style: bold;
     margin: 0;
     padding: 0;
@@ -717,10 +724,12 @@
     border-radius: 5px;
     padding: 0 6px;
     margin: 0;
-    color: #FFF8EB;
-    font-size: 14px;
-    letter-spacing: 1.4px;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+    color: #FFF3C4;
+    font-size: 15px;
+    letter-spacing: 1.8px;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgba(12, 16, 22, 0.90);
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.85);
     -unity-font-style: bold;
     -unity-text-align: middle-center;
 }
@@ -886,30 +895,30 @@
 }
 
 .time-capsule {
-    min-width: 212px;
+    min-width: 244px;
     margin-right: 6px;
     padding: 0 6px;
 }
 
 .weather-capsule {
-    min-width: 112px;
+    min-width: 126px;
     padding: 0 6px;
 }
 
 .city-capsule {
-    min-width: 168px;
+    min-width: 176px;
     justify-content: center;
     padding: 0 8px;
 }
 
 .pop-capsule {
-    min-width: 164px;
+    min-width: 186px;
     padding: 0 7px;
 }
 
 .money-capsule {
     padding: 0;
-    min-width: 168px;
+    min-width: 196px;
     margin-left: 6px;
 }
 
@@ -942,44 +951,52 @@
 }
 
 .money-main {
-    color: #F8FAFC;
+    color: #FFFFFF;
     font-size: 15px;
-    letter-spacing: 0.5px;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    letter-spacing: 0.6px;
+    -unity-text-outline-width: 0.8px;
+    -unity-text-outline-color: rgba(10, 14, 20, 0.90);
+    text-shadow: 0 2px 0 rgba(0, 0, 0, 0.82);
     -unity-font-style: bold;
     margin: 0 6px 0 0;
     padding: 0;
 }
 
 .money-delta {
-    color: #4CD97B;
+    color: #4DFF91;
     font-size: 11px;
-    letter-spacing: 0.3px;
+    letter-spacing: 0.4px;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85);
     -unity-font-style: bold;
     margin: 0;
     padding: 0;
 }
 
 .pop-main {
-    color: #F3F6FA;
+    color: #FFFFFF;
     font-size: 12px;
-    letter-spacing: 0.4px;
+    letter-spacing: 0.5px;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.80);
     -unity-font-style: bold;
     margin: 0;
     padding: 0;
 }
 
 .approval-short {
-    color: #94A3B8;
+    color: #CBD5E1;
     font-size: 10px;
+    letter-spacing: 0.4px;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.78);
     -unity-font-style: bold;
     margin: 0;
     padding: 0;
 }
 
 .traffic-short {
-    color: #F5B841;
+    color: #FFD147;
     font-size: 10px;
+    letter-spacing: 0.4px;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.80);
     -unity-font-style: bold;
     margin: 0;
     padding: 0;
@@ -993,8 +1010,10 @@
     background-color: transparent;
     border-width: 0;
     border-color: transparent;
-    color: #F1F5F9;
+    color: #F8FAFC;
     font-size: 11px;
+    letter-spacing: 0.5px;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.80);
     -unity-font-style: bold;
 }
 
@@ -1011,9 +1030,10 @@
     background-color: transparent;
     border-width: 0;
     border-color: transparent;
-    color: #F1F5F9;
+    color: #F8FAFC;
     font-size: 12px;
-    letter-spacing: 0.4px;
+    letter-spacing: 0.5px;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85);
     -unity-font-style: bold;
 }
 
@@ -1046,9 +1066,10 @@
 }
 
 .date-label {
-    color: #CBD5E1;
-    font-size: 12px;
-    letter-spacing: 0.4px;
+    color: #E2E8F0;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.80);
     margin: 0;
     padding: 0;
     -unity-text-align: middle-center;
@@ -1114,8 +1135,8 @@
 
 .modal-title {
     color: #221D17;
-    font-size: 15px;
-    letter-spacing: 0.8px;
+    font-size: 17px;
+    letter-spacing: 1.2px;
     -unity-font-style: bold;
     margin-bottom: 12px;
     padding-bottom: 8px;

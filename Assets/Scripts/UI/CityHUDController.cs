@@ -527,9 +527,9 @@ namespace AgriSkyline3D.UI
 
             if (!_hasCachedFont)
             {
-                Font uiFont = Resources.Load<Font>("Fonts/BricolageGrotesque-SemiBold")
-                           ?? Resources.Load<Font>("Fonts/BricolageGrotesque-Bold")
-                           ?? Resources.Load<Font>("Fonts/BeVietnamPro-SemiBold")
+                Font uiFont = Resources.Load<Font>("Fonts/Phudu-SemiBold")
+                           ?? Resources.Load<Font>("Fonts/Phudu-Bold")
+                           ?? Resources.Load<Font>("Fonts/BricolageGrotesque-SemiBold")
                            ?? Font.CreateDynamicFontFromOSFont("Segoe UI", 48)
                            ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 if (uiFont != null)
@@ -544,7 +544,8 @@ namespace AgriSkyline3D.UI
 
             if (!_hasDisplayFont)
             {
-                Font dispFont = Resources.Load<Font>("Fonts/Fraunces-Bold")
+                Font dispFont = Resources.Load<Font>("Fonts/TiltWarp-Regular")
+                             ?? Resources.Load<Font>("Fonts/Fraunces-Bold")
                              ?? Resources.Load<Font>("Fonts/Prata-Regular");
                 if (dispFont != null)
                 {
@@ -556,8 +557,9 @@ namespace AgriSkyline3D.UI
 
             if (!_hasTelemetryFont)
             {
-                Font telFont = Resources.Load<Font>("Fonts/ChakraPetch-Bold")
-                            ?? Resources.Load<Font>("Fonts/BricolageGrotesque-Bold");
+                Font telFont = Resources.Load<Font>("Fonts/Bungee-Regular")
+                            ?? Resources.Load<Font>("Fonts/Rowdies-Bold")
+                            ?? Resources.Load<Font>("Fonts/ChakraPetch-Bold");
                 if (telFont != null)
                 {
                     FontAsset telSdf = FontAsset.CreateFontAsset(telFont, 52, 5, GlyphRenderMode.SDFAA, 2048, 2048);
@@ -863,6 +865,8 @@ namespace AgriSkyline3D.UI
                     foreach (var el in _root.Query<Label>(className: cls).ToList())
                         el.style.unityFontDefinition = _displayFontDef;
                 }
+                foreach (var mb in _root.Query<Button>(className: "menu-btn").ToList())
+                    mb.style.unityFontDefinition = _displayFontDef;
             }
             if (_hasTelemetryFont)
             {

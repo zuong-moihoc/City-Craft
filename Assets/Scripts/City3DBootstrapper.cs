@@ -170,10 +170,10 @@ namespace AgriSkyline3D
 
                 if (uss != null) doc.rootVisualElement.styleSheets.Add(uss);
 
-                // Load primary expressive Vietnamese UI font (Bricolage Grotesque); CityHUDController layers Display & Telemetry voices
-                Font uiFont = Resources.Load<Font>("Fonts/BricolageGrotesque-SemiBold")
-                           ?? Resources.Load<Font>("Fonts/BricolageGrotesque-Bold")
-                           ?? Resources.Load<Font>("Fonts/BeVietnamPro-SemiBold")
+                // Load primary expressive Vietnamese UI font (Phudu signboard display); CityHUDController layers Tilt Warp & Bungee voices
+                Font uiFont = Resources.Load<Font>("Fonts/Phudu-SemiBold")
+                           ?? Resources.Load<Font>("Fonts/Phudu-Bold")
+                           ?? Resources.Load<Font>("Fonts/BricolageGrotesque-SemiBold")
                            ?? Font.CreateDynamicFontFromOSFont("Segoe UI", 48)
                            ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 if (uiFont != null)
