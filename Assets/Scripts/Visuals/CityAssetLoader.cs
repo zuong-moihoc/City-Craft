@@ -198,6 +198,20 @@ namespace AgriSkyline3D.Visuals
                 return GetPaletteMaterial("RailSteel", new Color(0.44f, 0.47f, 0.52f), 0.68f, 0.75f);
             if (groupName.StartsWith("TrashGrey_"))
                 return GetPaletteMaterial("TrashGrey", new Color(0.46f, 0.44f, 0.40f), 0.12f, 0.05f);
+            if (groupName.StartsWith("HillGrass_"))
+                return GetPaletteMaterial("HillGrass", new Color(0.37f, 0.64f, 0.26f), 0.15f);
+            if (groupName.StartsWith("HillMeadow_"))
+                return GetPaletteMaterial("HillMeadow", new Color(0.27f, 0.48f, 0.19f), 0.14f);
+            if (groupName.StartsWith("MossRock_"))
+                return GetPaletteMaterial("MossRock", new Color(0.35f, 0.40f, 0.32f), 0.12f);
+            if (groupName.StartsWith("AlpineRock_"))
+                return GetPaletteMaterial("AlpineRock", new Color(0.45f, 0.47f, 0.50f), 0.12f);
+            if (groupName.StartsWith("AlpineSlate_"))
+                return GetPaletteMaterial("AlpineSlate", new Color(0.31f, 0.34f, 0.37f), 0.10f);
+            if (groupName.StartsWith("StoneWall_"))
+                return GetPaletteMaterial("StoneWall", new Color(0.49f, 0.47f, 0.43f), 0.14f);
+            if (groupName.StartsWith("StoneDark_"))
+                return GetPaletteMaterial("StoneDark", new Color(0.33f, 0.31f, 0.28f), 0.12f);
 
             if (groupName.StartsWith("GlassSky_"))
             {

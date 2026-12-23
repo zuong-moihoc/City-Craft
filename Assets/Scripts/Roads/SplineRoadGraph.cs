@@ -1056,71 +1056,35 @@ namespace AgriSkyline3D.Roads
             bool isMountainPass = !seg.IsBridge && CurveCrossesMountain(seg.NodeA.Position, seg.ControlPoint, seg.NodeB.Position);
             if (isMountainPass)
             {
-                Material wallMat = CityAssetLoader.GetPaletteMaterial("PassStoneWall", new Color(0.42f, 0.41f, 0.39f), 0.14f);
-                Material railSteelMat = CityAssetLoader.GetPaletteMaterial("PassGuardrail", new Color(0.76f, 0.78f, 0.80f), 0.35f, 0.35f);
-                Material postWhiteMat = CityAssetLoader.GetPaletteMaterial("PassPostWhite", new Color(0.95f, 0.95f, 0.96f), 0.25f);
-                Material postRedMat = CityAssetLoader.GetPaletteMaterial("PassPostRed", new Color(0.86f, 0.18f, 0.16f), 0.25f, 0f, emissive: true);
+                // Spawn modular 3D Vietnamese mountain pass masonry walls & guardrails with red-white guide posts
+                int modCount = Mathf.Max(2, Mathf.CeilToInt(seg.Length / 3.2f));
+                float stepLen = seg.Length / modCount;
+                float zScale = (stepLen + 0.14f) / 4.0f;
 
-                int passSteps = Mathf.Max(6, Mathf.CeilToInt(seg.Length / 1.4f));
-                for (int i = 0; i <= passSteps; i++)
+                for (int i = 0; i < modCount; i++)
                 {
-                    float t = i / (float)passSteps;
-                    Vector3 pos = seg.Eval(t);
-                    Vector3 tan = seg.EvalTangent(t);
+                    float tMid = (i + 0.5f) / modCount;
+                    Vector3 midPos = seg.Eval(tMid);
+                    Vector3 tan = seg.EvalTangent(tMid);
                     Vector3 flatTan = new Vector3(tan.x, 0f, tan.z).normalized;
                     if (flatTan.sqrMagnitude < 0.001f) flatTan = Vector3.forward;
                     Vector3 side = Vector3.Cross(Vector3.up, flatTan).normalized;
                     Quaternion rot = Quaternion.LookRotation(flatTan);
+                    float yaw = rot.eulerAngles.y;
 
-                    // Stone retaining wall / embankment (kè đá ta-luy âm) anchoring road into the slope
-                    if (i < passSteps)
+                    // Stepped masonry retaining wall directly beneath the road deck
+                    var wall = CityAssetLoader.SpawnModel(null, "Models/Terrain/Pass_RetainingWall", root.transform, midPos + Vector3.down * 0.04f, yaw);
+                    if (wall != null)
+                        wall.transform.localScale = new Vector3(Mathf.Max(0.95f, (w + 0.35f) / 1.15f), 0.92f, zScale);
+
+                    // Galvanized guardrail + red-white Vietnamese guide posts on BOTH shoulders (mirrored outward)
+                    foreach (float sgn in new[] { -1f, 1f })
                     {
-                        float tMid = (i + 0.5f) / passSteps;
-                        Vector3 midPos = seg.Eval(tMid);
-                        float segLen = seg.Length / passSteps + 0.18f;
-                        var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                        wall.transform.SetParent(root.transform);
-                        wall.transform.position = new Vector3(midPos.x, midPos.y - 0.85f, midPos.z);
-                        wall.transform.rotation = rot;
-                        wall.transform.localScale = new Vector3(w + 0.28f, 1.7f, segLen);
-                        Destroy(wall.GetComponent<Collider>());
-                        wall.GetComponent<Renderer>().sharedMaterial = wallMat;
-
-                        // Low concrete/steel guardrails along both edges (no giant suspension towers!)
-                        foreach (float sgn in new[] { -1f, 1f })
-                        {
-                            var gr = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                            gr.transform.SetParent(root.transform);
-                            gr.transform.position = midPos + side * (sgn * (w * 0.5f + 0.08f)) + Vector3.up * 0.20f;
-                            gr.transform.rotation = rot;
-                            gr.transform.localScale = new Vector3(0.08f, 0.16f, segLen);
-                            Destroy(gr.GetComponent<Collider>());
-                            gr.GetComponent<Renderer>().sharedMaterial = railSteelMat;
-                        }
-                    }
-
-                    // Vietnamese red-white reflective guide posts (cọc tiêu đường đèo) every ~2.4m
-                    if (i % 2 == 0)
-                    {
-                        foreach (float sgn in new[] { -1f, 1f })
-                        {
-                            Vector3 pBase = pos + side * (sgn * (w * 0.5f + 0.14f));
-                            var post = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                            post.transform.SetParent(root.transform);
-                            post.transform.position = pBase + Vector3.up * 0.26f;
-                            post.transform.rotation = rot;
-                            post.transform.localScale = new Vector3(0.09f, 0.52f, 0.09f);
-                            Destroy(post.GetComponent<Collider>());
-                            post.GetComponent<Renderer>().sharedMaterial = postWhiteMat;
-
-                            var cap = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                            cap.transform.SetParent(root.transform);
-                            cap.transform.position = pBase + Vector3.up * 0.44f;
-                            cap.transform.rotation = rot;
-                            cap.transform.localScale = new Vector3(0.10f, 0.14f, 0.10f);
-                            Destroy(cap.GetComponent<Collider>());
-                            cap.GetComponent<Renderer>().sharedMaterial = postRedMat;
-                        }
+                        Vector3 railPos = midPos + side * (sgn * (w * 0.5f + 0.12f));
+                        float railYaw = sgn > 0f ? yaw : yaw + 180f;
+                        var gr = CityAssetLoader.SpawnModel(null, "Models/Terrain/Pass_Guardrail", root.transform, railPos, railYaw);
+                        if (gr != null)
+                            gr.transform.localScale = new Vector3(1.0f, 0.95f, zScale);
                     }
                 }
             }
