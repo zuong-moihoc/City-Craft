@@ -50,6 +50,7 @@ namespace AgriSkyline3D.Water
             ShowWaterOverlay = show;
             _isDirty = true;
             CityGridManager.Instance?.RefreshAllVisuals();
+            AgriSkyline3D.Map.SmoothTerrainMesh.Instance?.MarkDirty();
         }
 
         public void ToggleWaterOverlay() => SetWaterOverlay(!ShowWaterOverlay);
@@ -582,6 +583,7 @@ namespace AgriSkyline3D.Water
                     }
                 }
             }
+            AgriSkyline3D.Map.SmoothTerrainMesh.Instance?.MarkDirty();
         }
     }
 }

@@ -498,6 +498,45 @@ namespace AgriSkyline3D.Map
             int sx = Width / 2 - 28;
             int sy = Height / 2 - 28;
 
+            // 2-pass 3x3 elevation smoothing blur so hills/mountains rise organically from highways & valley (no cliff steps!)
+            float[,] blurBuf = new float[Width, Height];
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int y = 0; y < Height; y++)
+                {
+                    for (int x = 0; x < Width; x++)
+                    {
+                        var cur = _tiles[x, y];
+                        if (cur == null || cur.IsWaterRiver) { blurBuf[x, y] = cur != null ? cur.ElevationY : 0f; continue; }
+                        bool lockFlat = (x >= 37 + sx && x <= 39 + sx) || (x >= 18 + sx && x <= 36 + sx && y >= 21 + sy && y <= 35 + sy);
+                        if (lockFlat) { blurBuf[x, y] = 0f; continue; }
+
+                        float sum = 0f;
+                        int cnt = 0;
+                        int[] oxs = { -1, 1, 0, 0 };
+                        int[] oys = { 0, 0, -1, 1 };
+                        for (int k = 0; k < 4; k++)
+                        {
+                            var nb = GetTile(x + oxs[k], y + oys[k]);
+                            if (nb != null && !nb.IsWaterRiver) { sum += nb.ElevationY; cnt++; }
+                        }
+                        blurBuf[x, y] = cnt > 0 ? Mathf.Lerp(cur.ElevationY, sum / cnt, 0.52f) : cur.ElevationY;
+                    }
+                }
+                for (int y = 0; y < Height; y++)
+                {
+                    for (int x = 0; x < Width; x++)
+                    {
+                        var cur = _tiles[x, y];
+                        if (cur == null || cur.IsWaterRiver) continue;
+                        cur.ElevationY = blurBuf[x, y];
+                        float bh = 0.45f + cur.ElevationY;
+                        cur.transform.position = new Vector3(x * TileSize, cur.ElevationY - bh * 0.5f, y * TileSize);
+                        cur.transform.localScale = new Vector3(TileSize, bh, TileSize);
+                    }
+                }
+            }
+
             // Seed starter town connecting West Agricultural Fertile Bank -> Bridge over River -> East Town Center!
             for (int x = 20 + sx; x <= 33 + sx; x++)
             {
@@ -631,9 +670,18 @@ namespace AgriSkyline3D.Map
                 return TerrainKind.Plain;
             }
 
+            // Smooth distance feathering from highway corridor, starter valley & river (zero vertical cliff jumps!)
+            float hwyDist = Mathf.Abs(x - (38 + sx));
+            float hwyFade = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((hwyDist - 1.5f) / 5.5f));
+            float dxStarter = Mathf.Max(0f, Mathf.Max((18 + sx) - x, x - (36 + sx)));
+            float dyStarter = Mathf.Max(0f, Mathf.Max((21 + sy) - y, y - (35 + sy)));
+            float starterFade = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Sqrt(dxStarter * dxStarter + dyStarter * dyStarter) / 6.0f));
+            float riverFade = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((riverDist - 2.2f) / 3.8f));
+            float terrainFade = hwyFade * starterFade * riverFade;
+
             // Keep starter village & main expansion valley open
             bool nearStarter = (x >= 18 + sx && x <= 36 + sx && y >= 21 + sy && y <= 35 + sy);
-            if (!nearStarter && riverDist > 2.4f)
+            if (!nearStarter && riverDist > 2.4f && terrainFade > 0.05f)
             {
                 // Broad, smooth highland mountains (Đà Lạt / Tam Đảo / Hải Vân style — gentle climbable slopes!)
                 float mMacro = Mathf.PerlinNoise(x * 0.075f + ox, y * 0.075f + oy);
@@ -644,10 +692,13 @@ namespace AgriSkyline3D.Map
                 float scenicNorth = Mathf.Clamp01((y - (37 + sy)) / 12f) * 0.12f;
                 if (ridge + edgeBias + scenicNorth > 0.62f)
                 {
-                    float mtnBase = PrimaryBiome == BiomeKind.HighlandPlateau ? 2.1f : 1.5f;
+                    float mtnBase = PrimaryBiome == BiomeKind.HighlandPlateau ? 1.25f : 0.85f;
                     float tMtn = Mathf.Clamp01((ridge + edgeBias + scenicNorth - 0.62f) / 0.42f);
-                    elevY = Mathf.Lerp(mtnBase, mtnBase + 3.7f, Mathf.SmoothStep(0f, 1f, tMtn));
-                    return TerrainKind.Mountain;
+                    elevY = Mathf.Lerp(mtnBase, mtnBase + 4.3f, Mathf.SmoothStep(0f, 1f, tMtn)) * terrainFade;
+                    if (terrainFade > 0.35f && elevY >= 1.15f)
+                        return TerrainKind.Mountain;
+                    forest = Mathf.PerlinNoise(x * 0.34f + ox, y * 0.34f + oy) > 0.44f;
+                    return TerrainKind.Hill;
                 }
             }
 
@@ -657,15 +708,15 @@ namespace AgriSkyline3D.Map
             float hillNoise = hillMacro * 0.76f + hillMid * 0.24f;
             bool isHighland = PrimaryBiome == BiomeKind.HighlandPlateau;
             float hillThresh = isHighland ? 0.40f : 0.54f;
-            if (!nearStarter && hillNoise > hillThresh && riverDist > 2.8f)
+            if (!nearStarter && hillNoise > hillThresh && riverDist > 2.8f && terrainFade > 0.05f)
             {
                 float tHill = Mathf.Clamp01((hillNoise - hillThresh) / (1f - hillThresh));
                 if (isHighland)
-                    elevY = Mathf.Lerp(0.60f, 2.30f, Mathf.SmoothStep(0f, 1f, tHill));
+                    elevY = Mathf.Lerp(0.55f, 2.30f, Mathf.SmoothStep(0f, 1f, tHill)) * terrainFade;
                 else
-                    elevY = Mathf.Lerp(0.40f, 1.75f, Mathf.SmoothStep(0f, 1f, tHill));
+                    elevY = Mathf.Lerp(0.35f, 1.75f, Mathf.SmoothStep(0f, 1f, tHill)) * terrainFade;
 
-                if (hillNoise > 0.84f) return TerrainKind.RockOutcrop;
+                if (hillNoise > 0.84f && terrainFade > 0.3f) return TerrainKind.RockOutcrop;
                 forest = Mathf.PerlinNoise(x * 0.34f + ox, y * 0.34f + oy) > 0.46f;
                 return TerrainKind.Hill;
             }

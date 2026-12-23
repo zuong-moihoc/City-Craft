@@ -62,15 +62,13 @@ namespace AgriSkyline3D.Map
             if (overlayActive != _lastOverlayActive)
             {
                 _lastOverlayActive = overlayActive;
-                UpdateVisibility(grid, overlayActive);
+                _isDirty = true;
             }
 
             if (_isDirty)
             {
                 _isDirty = false;
                 Rebuild(grid);
-                UpdateVisibility(grid, overlayActive);
-                RebuildZoningGridOverlay(grid, zoningVisible);
                 _lastZoningVisible = zoningVisible;
             }
             else if (zoningVisible != _lastZoningVisible)
@@ -94,13 +92,14 @@ namespace AgriSkyline3D.Map
 
         private void UpdateVisibility(CityGridManager grid, bool overlayActive)
         {
-            if (_terrainGO != null) _terrainGO.SetActive(!overlayActive);
-            if (_waterGO != null) _waterGO.SetActive(!overlayActive);
+            // ALWAYS keep smooth terrain & curved river active — render overlays right onto the smooth texture!
+            if (_terrainGO != null) _terrainGO.SetActive(true);
+            if (_waterGO != null) _waterGO.SetActive(true);
 
             foreach (var t in grid.AllTiles())
             {
                 if (t == null || t.GroundRenderer == null) continue;
-                bool keepTileCube = overlayActive || t.Zone == ZoneType.DirtRoad || t.Zone == ZoneType.OneWayRoad;
+                bool keepTileCube = t.Zone == ZoneType.DirtRoad || t.Zone == ZoneType.OneWayRoad;
                 t.GroundRenderer.enabled = keepTileCube;
             }
         }
@@ -300,6 +299,7 @@ namespace AgriSkyline3D.Map
             }
 
             SeasonType season = DayNightSeasonManager.Instance != null ? DayNightSeasonManager.Instance.CurrentSeason : SeasonType.Spring;
+            bool overlayActive = IsAnyOverlayActive(grid);
             Color[] px = new Color[texSize * texSize];
 
             for (int py = 0; py < texSize; py++)
@@ -318,10 +318,10 @@ namespace AgriSkyline3D.Map
                     float tx = Mathf.Clamp01(gx - x0);
                     tx = tx * tx * (3f - 2f * tx);
 
-                    Color c00 = GetTileSurfaceColor(grid.GetTile(x0, z0), season);
-                    Color c10 = GetTileSurfaceColor(grid.GetTile(x1, z0), season);
-                    Color c01 = GetTileSurfaceColor(grid.GetTile(x0, z1), season);
-                    Color c11 = GetTileSurfaceColor(grid.GetTile(x1, z1), season);
+                    Color c00 = GetTileSurfaceColor(grid.GetTile(x0, z0), season, overlayActive);
+                    Color c10 = GetTileSurfaceColor(grid.GetTile(x1, z0), season, overlayActive);
+                    Color c01 = GetTileSurfaceColor(grid.GetTile(x0, z1), season, overlayActive);
+                    Color c11 = GetTileSurfaceColor(grid.GetTile(x1, z1), season, overlayActive);
 
                     Color c = Color.Lerp(Color.Lerp(c00, c10, tx), Color.Lerp(c01, c11, tx), tz);
 
@@ -400,9 +400,12 @@ namespace AgriSkyline3D.Map
             }
         }
 
-        private static Color GetTileSurfaceColor(CityTile t, SeasonType season)
+        private static Color GetTileSurfaceColor(CityTile t, SeasonType season, bool overlayActive = false)
         {
             if (t == null) return new Color(0.30f, 0.53f, 0.22f);
+
+            if (overlayActive && !t.IsWaterRiver && t.GroundRenderer != null && t.GroundRenderer.sharedMaterial != null)
+                return t.GroundRenderer.sharedMaterial.color;
 
             if (t.IsWaterRiver)
                 return new Color(0.46f, 0.42f, 0.30f); // Submerged sandy riverbed

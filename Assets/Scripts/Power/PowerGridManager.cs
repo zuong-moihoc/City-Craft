@@ -96,6 +96,7 @@ namespace AgriSkyline3D.Power
             _isDirty = true;
             if (CityGridManager.Instance != null)
                 CityGridManager.Instance.RefreshAllVisuals();
+            AgriSkyline3D.Map.SmoothTerrainMesh.Instance?.MarkDirty();
         }
 
         public void TogglePowerOverlay() => SetPowerOverlay(!ShowPowerOverlay);
@@ -1138,6 +1139,7 @@ namespace AgriSkyline3D.Power
                     }
                 }
             }
+            AgriSkyline3D.Map.SmoothTerrainMesh.Instance?.MarkDirty();
         }
     }
 }

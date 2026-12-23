@@ -1728,7 +1728,6 @@ namespace AgriSkyline3D.Roads
                 }
                 return true;
             }
-            return false;
         }
 
         private bool IsBlockedByHUD()
