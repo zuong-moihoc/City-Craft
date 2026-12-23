@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using AgriSkyline3D.CameraControl;
 using AgriSkyline3D.Core;
 using AgriSkyline3D.Map;
 using AgriSkyline3D.Planning;
@@ -84,6 +85,7 @@ namespace AgriSkyline3D.Roads
 
         public bool IsActive { get; private set; }
         public bool IsUpgradeMode { get; private set; }
+        public bool Is3DPinMode { get; private set; }
         public SplineRoadType SelectedRoadType = SplineRoadType.TwoLane;
         public RoadDrawMode DrawMode = RoadDrawMode.Straight;
         public float CurrentElevation = 0f; // 0m .. 12m (PageUp / PageDown)
@@ -110,6 +112,11 @@ namespace AgriSkyline3D.Roads
         private Material _previewMat;
         private GameObject _cursorMarkerGO;
         private Renderer _cursorMarkerRenderer;
+        private GameObject _cursorPinHead;
+        private Renderer _cursorPinHeadRenderer;
+        private GameObject _cursorPinStem;
+        private GameObject _nodePinRoot;
+        private readonly List<GameObject> _nodePinGOs = new List<GameObject>();
         private GameObject _guideLineGO;
         private string _snapAngleLabel = "";
         private Vector3 _rightDownPos;
@@ -185,6 +192,88 @@ namespace AgriSkyline3D.Roads
                     CityAssetLoader.GetPaletteMaterial("CSSnapGuideCyan", new Color(0.28f, 0.90f, 1.0f, 0.85f), 0.35f, 0f, emissive: true);
                 _guideLineGO.SetActive(false);
             }
+            if (_nodePinRoot == null)
+            {
+                _nodePinRoot = new GameObject("Spline3DNodePins");
+                _nodePinRoot.transform.SetParent(transform);
+                _nodePinRoot.SetActive(false);
+            }
+            if (_cursorPinHead == null)
+            {
+                _cursorPinHead = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                _cursorPinHead.name = "SplineCursorPinHead";
+                _cursorPinHead.transform.SetParent(transform);
+                _cursorPinHead.transform.localScale = Vector3.one * 0.48f;
+                Destroy(_cursorPinHead.GetComponent<Collider>());
+                _cursorPinHeadRenderer = _cursorPinHead.GetComponent<Renderer>();
+                _cursorPinHeadRenderer.sharedMaterial = _previewMat;
+                _cursorPinHead.SetActive(false);
+            }
+            if (_cursorPinStem == null)
+            {
+                _cursorPinStem = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                _cursorPinStem.name = "SplineCursorPinStem";
+                _cursorPinStem.transform.SetParent(transform);
+                _cursorPinStem.transform.localScale = new Vector3(0.09f, 0.5f, 0.09f);
+                Destroy(_cursorPinStem.GetComponent<Collider>());
+                _cursorPinStem.GetComponent<Renderer>().sharedMaterial =
+                    CityAssetLoader.GetPaletteMaterial("CSSnapGuideCyan", new Color(0.28f, 0.90f, 1.0f, 0.85f), 0.35f, 0f, emissive: true);
+                _cursorPinStem.SetActive(false);
+            }
+        }
+
+        private void SetPinVisualsVisible(bool visible)
+        {
+            if (_cursorPinHead != null) _cursorPinHead.SetActive(visible);
+            if (_cursorPinStem != null) _cursorPinStem.SetActive(visible);
+        }
+
+        public void Set3DPinMode(bool enabled)
+        {
+            if (Is3DPinMode == enabled) return;
+            Is3DPinMode = enabled;
+            SkylineCameraController.Instance?.Set3DPinMode(enabled);
+            if (enabled)
+            {
+                RebuildNodePins();
+                CitySimulationManager.Instance?.Notify("CHẾ ĐỘ 3D CHẤM ĐIỂM (Phím V): Hạ góc thấp · Click thẳng vào chốt tròn vàng · Shift+Cuộn: Chỉnh cao ±0.5m · Chuột giữa: Xoay 3D");
+            }
+            else
+            {
+                SetPinVisualsVisible(false);
+                if (_nodePinRoot != null) _nodePinRoot.SetActive(false);
+                CitySimulationManager.Instance?.Notify("Đã thoát chế độ 3D Chấm Điểm — quay lại góc nhìn trên cao.");
+            }
+        }
+
+        private void RebuildNodePins()
+        {
+            for (int i = 0; i < _nodePinGOs.Count; i++)
+            {
+                if (_nodePinGOs[i] != null) Destroy(_nodePinGOs[i]);
+            }
+            _nodePinGOs.Clear();
+
+            if (!Is3DPinMode || _nodePinRoot == null)
+            {
+                if (_nodePinRoot != null) _nodePinRoot.SetActive(false);
+                return;
+            }
+
+            Material pinMat = CityAssetLoader.GetPaletteMaterial("CS3DNodePinGold", new Color(1.0f, 0.85f, 0.18f, 0.95f), 0.25f, 0f, emissive: true);
+            foreach (var n in _nodes)
+            {
+                if (n.Connected.Count == 0 && n != _startNode) continue;
+                var pin = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                pin.name = $"NodePin_{n.Id}";
+                pin.transform.SetParent(_nodePinRoot.transform);
+                pin.transform.position = n.Position + Vector3.up * 0.25f;
+                pin.transform.localScale = Vector3.one * 0.55f;
+                Destroy(pin.GetComponent<Collider>());
+                pin.GetComponent<Renderer>().sharedMaterial = pinMat;
+                _nodePinGOs.Add(pin);
+            }
+            _nodePinRoot.SetActive(true);
         }
 
         public void SetUpgradeMode(bool on)
@@ -199,9 +288,11 @@ namespace AgriSkyline3D.Roads
             if (!active)
             {
                 IsUpgradeMode = false;
+                if (Is3DPinMode) Set3DPinMode(false);
                 CancelStroke();
                 if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
                 if (_guideLineGO != null) _guideLineGO.SetActive(false);
+                SetPinVisualsVisible(false);
             }
         }
 
@@ -274,6 +365,8 @@ namespace AgriSkyline3D.Roads
                 if (_previewGO != null) _previewGO.SetActive(false);
                 if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
                 if (_guideLineGO != null) _guideLineGO.SetActive(false);
+                SetPinVisualsVisible(false);
+                if (_nodePinRoot != null) _nodePinRoot.SetActive(false);
                 return;
             }
 
@@ -283,6 +376,8 @@ namespace AgriSkyline3D.Roads
                 if (_previewGO != null) _previewGO.SetActive(false);
                 if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
                 if (_guideLineGO != null) _guideLineGO.SetActive(false);
+                SetPinVisualsVisible(false);
+                if (_nodePinRoot != null) _nodePinRoot.SetActive(false);
                 if (AgriInput.GetMouseButtonDown(0) && !IsBlockedByHUD())
                     TryBulldozeSegmentAtCursor();
                 return;
@@ -292,11 +387,19 @@ namespace AgriSkyline3D.Roads
             {
                 if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
                 if (_guideLineGO != null) _guideLineGO.SetActive(false);
+                SetPinVisualsVisible(false);
+                if (_nodePinRoot != null) _nodePinRoot.SetActive(false);
                 return;
             }
 
             if (AgriInput.GetKeyDown(Key.PageUp)) AdjustElevation(2.0f);
             if (AgriInput.GetKeyDown(Key.PageDown)) AdjustElevation(-2.0f);
+            if (Is3DPinMode && AgriInput.IsShiftHeld())
+            {
+                float sc = AgriInput.GetMouseScroll();
+                if (Mathf.Abs(sc) > 0.01f)
+                    AdjustElevation(sc > 0f ? 0.5f : -0.5f);
+            }
             if (AgriInput.GetMouseButtonDown(1))
             {
                 _rightDownPos = AgriInput.MousePosition;
@@ -317,6 +420,7 @@ namespace AgriSkyline3D.Roads
                 if (_previewGO != null) _previewGO.SetActive(false);
                 if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
                 if (_guideLineGO != null) _guideLineGO.SetActive(false);
+                SetPinVisualsVisible(false);
                 return;
             }
 
@@ -324,6 +428,7 @@ namespace AgriSkyline3D.Roads
             {
                 if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
                 if (_guideLineGO != null) _guideLineGO.SetActive(false);
+                SetPinVisualsVisible(false);
                 return;
             }
 
@@ -398,6 +503,30 @@ namespace AgriSkyline3D.Roads
                         ? CityAssetLoader.GetPaletteMaterial("CSPreviewSnapGreen", new Color(0.25f, 0.95f, 0.45f, 0.85f), 0.35f, 0f, emissive: true)
                         : _previewMat;
                 }
+            }
+            if (Is3DPinMode && _cursorPinHead != null && _cursorPinStem != null)
+            {
+                bool snappedAny = snappedNode != null || snappedToGrid || snappedMidSeg != null;
+                float groundY = CityGridManager.Instance != null ? SampleSmoothGroundY(CityGridManager.Instance, pt.x, pt.z) : 0f;
+                float topY = pt.y + 0.65f;
+                float botY = Mathf.Min(groundY, pt.y);
+                float halfH = Mathf.Max(0.32f, (topY - botY) * 0.5f);
+                _cursorPinHead.SetActive(true);
+                _cursorPinHead.transform.position = new Vector3(pt.x, topY, pt.z);
+                _cursorPinHead.transform.localScale = Vector3.one * (snappedAny ? 0.56f : 0.44f);
+                if (_cursorPinHeadRenderer != null)
+                {
+                    _cursorPinHeadRenderer.sharedMaterial = snappedAny
+                        ? CityAssetLoader.GetPaletteMaterial("CSPreviewSnapGreen", new Color(0.25f, 0.95f, 0.45f, 0.85f), 0.35f, 0f, emissive: true)
+                        : _previewMat;
+                }
+                _cursorPinStem.SetActive(true);
+                _cursorPinStem.transform.position = new Vector3(pt.x, botY + halfH, pt.z);
+                _cursorPinStem.transform.localScale = new Vector3(0.08f, halfH, 0.08f);
+            }
+            else
+            {
+                SetPinVisualsVisible(false);
             }
 
             if (_clickStage == 0)
@@ -676,6 +805,7 @@ namespace AgriSkyline3D.Roads
 
             RegisterSegmentTiles(seg);
             BuildSegmentVisual(seg);
+            if (Is3DPinMode) RebuildNodePins();
             CityUndoManager.Instance?.RecordSplineAdded(new SavedSplineRoadRecord
             {
                 posA = nodeA.Position,
@@ -1466,6 +1596,7 @@ namespace AgriSkyline3D.Roads
             }
             if (best.RootGO != null) Destroy(best.RootGO);
             _segments.Remove(best);
+            if (Is3DPinMode) RebuildNodePins();
             CitySimulationManager.Instance?.AddBudget(refund);
             CityUndoManager.Instance?.RecordSplineRemoved(removedRec, refund, best.IsBridge ? "Xóa Cầu Treo" : "Xóa đường tự do");
             CitySimulationManager.Instance?.Notify($"Đã xóa đường cong! (+${refund:N0} hoàn tiền)");
@@ -1657,6 +1788,33 @@ namespace AgriSkyline3D.Roads
             snappedMidT = 0f;
             if (Camera.main == null) return false;
             Ray ray = Camera.main.ScreenPointToRay(AgriInput.MousePosition);
+            if (Is3DPinMode && _nodes.Count > 0)
+            {
+                RoadNode bestRayNode = null;
+                float bestRayDist = 1.15f;
+                float bestCamDepth = float.MaxValue;
+                foreach (var n in _nodes)
+                {
+                    if (n.Connected.Count == 0 && n != _startNode) continue;
+                    Vector3 nodeCenter = n.Position + Vector3.up * 0.25f;
+                    float along = Vector3.Dot(nodeCenter - ray.origin, ray.direction);
+                    if (along < 0.5f || along > 260f) continue;
+                    Vector3 closestOnRay = ray.origin + ray.direction * along;
+                    float perpDist = Vector3.Distance(nodeCenter, closestOnRay);
+                    if (perpDist <= bestRayDist && (perpDist < bestRayDist - 0.1f || along < bestCamDepth))
+                    {
+                        bestRayDist = perpDist;
+                        bestCamDepth = along;
+                        bestRayNode = n;
+                    }
+                }
+                if (bestRayNode != null)
+                {
+                    pt = bestRayNode.Position;
+                    snappedNode = bestRayNode;
+                    return true;
+                }
+            }
             var grid = CityGridManager.Instance;
 
             bool gotPoint = false;

@@ -13,6 +13,9 @@ namespace AgriSkyline3D.CameraControl
     /// </summary>
     public class SkylineCameraController : MonoBehaviour
     {
+        public static SkylineCameraController Instance { get; private set; }
+        public bool Is3DPinMode { get; private set; }
+
         public float KeyPanSpeed = 34f;
         public float KeyRotateSpeed = 105f;
         public float ZoomSensitivity = 18f;
@@ -33,12 +36,44 @@ namespace AgriSkyline3D.CameraControl
         private float _distance = 26f;
         private float _targetDistance = 26f;
         private float _zoomVel;
+        private float _savedDistance = 26f;
+        private float _savedPitchOffset = 0f;
 
         private bool _isRightDragging;
         private Vector3 _grabGroundPoint;
         private Vector3 _lastMiddleMousePos;
         private Camera _cam;
         private Plane _groundPlane = new Plane(Vector3.up, Vector3.zero);
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this) { return; }
+            Instance = this;
+        }
+
+        private void OnEnable()
+        {
+            if (Instance == null) Instance = this;
+        }
+
+        public void Set3DPinMode(bool enabled)
+        {
+            if (Is3DPinMode == enabled) return;
+            if (enabled)
+            {
+                _savedDistance = _targetDistance;
+                _savedPitchOffset = _targetPitchOffset;
+                Is3DPinMode = true;
+                _targetDistance = Mathf.Clamp(_targetDistance, 11f, 20f);
+                _targetPitchOffset = -24f;
+            }
+            else
+            {
+                Is3DPinMode = false;
+                _targetDistance = _savedDistance;
+                _targetPitchOffset = _savedPitchOffset;
+            }
+        }
 
         public void SetInitialFocus(Vector3 center)
         {
@@ -141,7 +176,7 @@ namespace AgriSkyline3D.CameraControl
             {
                 Vector3 delta = AgriInput.MousePosition - _lastMiddleMousePos;
                 _targetYaw += delta.x * 0.28f;
-                _targetPitchOffset = Mathf.Clamp(_targetPitchOffset - delta.y * 0.16f, -15f, 18f);
+                _targetPitchOffset = Mathf.Clamp(_targetPitchOffset - delta.y * 0.16f, Is3DPinMode ? -34f : -15f, 18f);
                 _lastMiddleMousePos = AgriInput.MousePosition;
             }
 
@@ -151,11 +186,14 @@ namespace AgriSkyline3D.CameraControl
 
         private void HandleZoom(float dt)
         {
-            float scroll = AgriInput.GetMouseScroll();
-            if (Mathf.Abs(scroll) > 0.0005f)
+            if (!(Is3DPinMode && AgriInput.IsShiftHeld()))
             {
-                float step = scroll * ZoomSensitivity * (_targetDistance * 0.06f + 0.6f);
-                _targetDistance = Mathf.Clamp(_targetDistance - step, MinZoom, MaxZoom);
+                float scroll = AgriInput.GetMouseScroll();
+                if (Mathf.Abs(scroll) > 0.0005f)
+                {
+                    float step = scroll * ZoomSensitivity * (_targetDistance * 0.06f + 0.6f);
+                    _targetDistance = Mathf.Clamp(_targetDistance - step, MinZoom, MaxZoom);
+                }
             }
 
             _distance = Mathf.SmoothDamp(_distance, _targetDistance, ref _zoomVel, 0.075f, Mathf.Infinity, dt);
@@ -176,7 +214,7 @@ namespace AgriSkyline3D.CameraControl
         private void ApplyTransformImmediate()
         {
             float basePitch = Mathf.Lerp(32f, 58f, (_distance - MinZoom) / (MaxZoom - MinZoom));
-            float pitch = Mathf.Clamp(basePitch + _pitchOffset, 22f, 75f);
+            float pitch = Mathf.Clamp(basePitch + _pitchOffset, Is3DPinMode ? 10f : 22f, 75f);
             Quaternion rot = Quaternion.Euler(pitch, _yaw, 0f);
             transform.position = _focusPoint - rot * Vector3.forward * _distance;
             transform.rotation = rot;

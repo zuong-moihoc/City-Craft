@@ -52,6 +52,7 @@ namespace AgriSkyline3D.UI
         private BiomeKind _selectedMenuBiome = BiomeKind.TemperateValley;
         private readonly Dictionary<BiomeKind, Texture2D> _biomeThumbCache = new Dictionary<BiomeKind, Texture2D>();
         private VisualElement _buildingInspector;
+        private Action _refreshRoadModeChips;
         private ScrollView _inspProblems;
         private VisualElement _rciRes, _rciResHigh, _rciCom, _rciAgri, _rciOffice, _milestoneFill;
 
@@ -1705,6 +1706,11 @@ namespace AgriSkyline3D.UI
                     CitySimulationManager.Instance?.Notify("XE ỦI (Phím B): Click hoặc kéo qua đường/cầu/nhà để xóa (hoàn 50% tiền!)");
                 }
             }
+            if (!blockUndoKeys && AgriInput.GetKeyDown(Key.V) && SplineRoadGraph.Instance != null && SplineRoadGraph.Instance.IsActive)
+            {
+                SplineRoadGraph.Instance.Set3DPinMode(!SplineRoadGraph.Instance.Is3DPinMode);
+                _refreshRoadModeChips?.Invoke();
+            }
         }
 
         private void SetIcon(VisualElement el, string iconName)
@@ -1855,15 +1861,19 @@ namespace AgriSkyline3D.UI
                     Button btnStraight = null;
                     Button btnCurved = null;
                     Button btnUpgrade = null;
+                    Button btn3DPin = null;
                     Action refreshModeChips = () =>
                     {
                         var sp = GetSpline();
                         var mode = sp != null ? sp.DrawMode : RoadDrawMode.Straight;
                         bool upg = sp != null && sp.IsUpgradeMode;
+                        bool pin3D = sp != null && sp.Is3DPinMode;
                         btnStraight?.EnableInClassList("active", !upg && mode == RoadDrawMode.Straight);
                         btnCurved?.EnableInClassList("active", !upg && mode == RoadDrawMode.Curved);
                         btnUpgrade?.EnableInClassList("upgrade-active", upg);
+                        btn3DPin?.EnableInClassList("active", pin3D);
                     };
+                    _refreshRoadModeChips = refreshModeChips;
                     btnStraight = MakeModeChip("Thẳng", () =>
                     {
                         var sp = GetSpline();
@@ -1885,10 +1895,17 @@ namespace AgriSkyline3D.UI
                             ? "NÂNG CẤP ĐƯỜNG: Click trực tiếp lên đường cũ để đổi sang loại đang chọn!"
                             : "Đã quay lại chế độ vẽ đường mới.");
                     });
+                    btn3DPin = MakeModeChip("3D Chấm Điểm", () =>
+                    {
+                        var sp = GetSpline();
+                        if (sp != null) sp.Set3DPinMode(!sp.Is3DPinMode);
+                        refreshModeChips();
+                    });
                     refreshModeChips();
                     _toolOptionsPanel.Add(btnStraight);
                     _toolOptionsPanel.Add(btnCurved);
                     _toolOptionsPanel.Add(btnUpgrade);
+                    _toolOptionsPanel.Add(btn3DPin);
                     _toolOptionsPanel.Add(MakeModeChip("Cao +2m", () => GetSpline()?.AdjustElevation(+2f), "Nâng cao độ đường lên +2m (Phím PageUp) để làm cầu vượt."));
                     _toolOptionsPanel.Add(MakeModeChip("Hạ -2m",  () => GetSpline()?.AdjustElevation(-2f), "Hạ cao độ đường xuống -2m (Phím PageDown) để làm hầm chui."));
                     btnStraight.RegisterCallback<MouseEnterEvent>(_ => ShowHoverGuide("Vẽ Đường Thẳng", "", "Nối thẳng từ điểm đầu tới điểm cuối (tự bắt dính ngã ba/ngã tư).", "Click đầu → Click cuối · Giữ Alt để xoay góc tự do."));
@@ -1896,6 +1913,8 @@ namespace AgriSkyline3D.UI
                     btnCurved.RegisterCallback<MouseEnterEvent>(_ => ShowHoverGuide("Vẽ Đường Cong", "", "Uốn cong đường mềm mại theo 3 điểm (Đầu → Uốn → Cuối).", "Click đầu → Click điểm uốn → Click cuối."));
                     btnCurved.RegisterCallback<MouseLeaveEvent>(_ => HideHoverGuide());
                     btnUpgrade.RegisterCallback<MouseEnterEvent>(_ => ShowHoverGuide("Nâng Cấp Đường", "", "Đổi loại đường cũ sang loại đang chọn mà không cần phá dỡ.", "Bật Nâng Cấp rồi click trực tiếp lên đoạn đường cũ."));
+                    btn3DPin.RegisterCallback<MouseEnterEvent>(_ => ShowHoverGuide("Chế Độ 3D Chấm Điểm", "Phím V", "Hạ góc camera xuống thấp, hiện chốt tròn vàng tại mọi đầu nối để click chính xác trên đèo/cầu.", "V: Bật/Tắt · Shift+Cuộn: Chỉnh cao ±0.5m · Chuột giữa: Xoay 3D."));
+                    btn3DPin.RegisterCallback<MouseLeaveEvent>(_ => HideHoverGuide());
                 }
             }
             else if (catId == "catPolicy" && group.TabName == "Chia Quận")
