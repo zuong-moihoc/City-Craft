@@ -52,6 +52,8 @@ namespace AgriSkyline3D.Visuals
         public GameObject SewageOutlet;
         public GameObject WaterTreatment;
         public GameObject ForestTrees;
+        public GameObject[] MountainPrefabs;
+        public GameObject[] RockPrefabs;
 
         [Header("Supply Chain & Garbage")]
         public GameObject AgriSilo;
@@ -139,6 +141,8 @@ namespace AgriSkyline3D.Visuals
             if (WindTurbine == null) WindTurbine = prof.WindTurbine;
             if (WaterTower == null) WaterTower = prof.WaterTower;
             if (ForestTrees == null) ForestTrees = prof.ForestTrees;
+            if ((MountainPrefabs == null || MountainPrefabs.Length == 0) && prof.MountainPrefabs != null) MountainPrefabs = prof.MountainPrefabs;
+            if ((RockPrefabs == null || RockPrefabs.Length == 0) && prof.RockPrefabs != null) RockPrefabs = prof.RockPrefabs;
 
             if (AgriSilo == null) AgriSilo = prof.AgriSilo;
             if (FoodFactory == null) FoodFactory = prof.FoodFactory;

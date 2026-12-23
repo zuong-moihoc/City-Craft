@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
+using AgriSkyline3D.Core;
 
 namespace AgriSkyline3D.CameraControl
 {
@@ -70,7 +72,7 @@ namespace AgriSkyline3D.CameraControl
 
         private void HandleRightDragSwipePan(float dt)
         {
-            if (Input.GetMouseButtonDown(1))
+            if (AgriInput.GetMouseButtonDown(1))
             {
                 if (TryGetMouseGroundPoint(out Vector3 hit))
                 {
@@ -80,7 +82,7 @@ namespace AgriSkyline3D.CameraControl
                 }
             }
 
-            if (Input.GetMouseButton(1) && _isRightDragging)
+            if (AgriInput.GetMouseButton(1) && _isRightDragging)
             {
                 if (TryGetMouseGroundPoint(out Vector3 currentHit))
                 {
@@ -111,8 +113,8 @@ namespace AgriSkyline3D.CameraControl
         private void HandleKeyboardPan(float dt)
         {
             if (AgriSkyline3D.UI.CityHUDController.Instance != null && AgriSkyline3D.UI.CityHUDController.Instance.IsTypingText) return;
-            float h = Input.GetAxisRaw("Horizontal");
-            float v = Input.GetAxisRaw("Vertical");
+            float h = AgriInput.GetHorizontalAxisRaw();
+            float v = AgriInput.GetVerticalAxisRaw();
             if (Mathf.Abs(h) > 0.01f || Mathf.Abs(v) > 0.01f)
             {
                 _panInertiaVelocity = Vector3.zero;
@@ -127,20 +129,20 @@ namespace AgriSkyline3D.CameraControl
             bool typing = AgriSkyline3D.UI.CityHUDController.Instance != null && AgriSkyline3D.UI.CityHUDController.Instance.IsTypingText;
             if (!typing)
             {
-                if (Input.GetKey(KeyCode.Q)) _targetYaw -= KeyRotateSpeed * dt;
-                if (Input.GetKey(KeyCode.E)) _targetYaw += KeyRotateSpeed * dt;
+                if (AgriInput.GetKey(Key.Q)) _targetYaw -= KeyRotateSpeed * dt;
+                if (AgriInput.GetKey(Key.E)) _targetYaw += KeyRotateSpeed * dt;
             }
 
             // Middle-Mouse Drag orbits & tilts camera smoothly
-            if (Input.GetMouseButtonDown(2))
-                _lastMiddleMousePos = Input.mousePosition;
+            if (AgriInput.GetMouseButtonDown(2))
+                _lastMiddleMousePos = AgriInput.MousePosition;
 
-            if (Input.GetMouseButton(2))
+            if (AgriInput.GetMouseButton(2))
             {
-                Vector3 delta = Input.mousePosition - _lastMiddleMousePos;
+                Vector3 delta = AgriInput.MousePosition - _lastMiddleMousePos;
                 _targetYaw += delta.x * 0.28f;
                 _targetPitchOffset = Mathf.Clamp(_targetPitchOffset - delta.y * 0.16f, -15f, 18f);
-                _lastMiddleMousePos = Input.mousePosition;
+                _lastMiddleMousePos = AgriInput.MousePosition;
             }
 
             _yaw = Mathf.SmoothDampAngle(_yaw, _targetYaw, ref _yawVel, 0.055f, Mathf.Infinity, dt);
@@ -149,7 +151,7 @@ namespace AgriSkyline3D.CameraControl
 
         private void HandleZoom(float dt)
         {
-            float scroll = Input.GetAxis("Mouse ScrollWheel");
+            float scroll = AgriInput.GetMouseScroll();
             if (Mathf.Abs(scroll) > 0.0005f)
             {
                 float step = scroll * ZoomSensitivity * (_targetDistance * 0.06f + 0.6f);
@@ -161,7 +163,7 @@ namespace AgriSkyline3D.CameraControl
 
         private bool TryGetMouseGroundPoint(out Vector3 point)
         {
-            Ray ray = _cam.ScreenPointToRay(Input.mousePosition);
+            Ray ray = _cam.ScreenPointToRay(AgriInput.MousePosition);
             if (_groundPlane.Raycast(ray, out float enter) && enter > 0f && enter < 350f)
             {
                 point = ray.GetPoint(enter);

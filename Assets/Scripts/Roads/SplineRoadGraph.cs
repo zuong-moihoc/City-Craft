@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using AgriSkyline3D.Core;
 using AgriSkyline3D.Map;
 using AgriSkyline3D.Planning;
@@ -281,7 +282,7 @@ namespace AgriSkyline3D.Roads
                 if (_previewGO != null) _previewGO.SetActive(false);
                 if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
                 if (_guideLineGO != null) _guideLineGO.SetActive(false);
-                if (Input.GetMouseButtonDown(0) && !IsBlockedByHUD())
+                if (AgriInput.GetMouseButtonDown(0) && !IsBlockedByHUD())
                     TryBulldozeSegmentAtCursor();
                 return;
             }
@@ -293,17 +294,17 @@ namespace AgriSkyline3D.Roads
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.PageUp)) AdjustElevation(2.0f);
-            if (Input.GetKeyDown(KeyCode.PageDown)) AdjustElevation(-2.0f);
-            if (Input.GetMouseButtonDown(1))
+            if (AgriInput.GetKeyDown(Key.PageUp)) AdjustElevation(2.0f);
+            if (AgriInput.GetKeyDown(Key.PageDown)) AdjustElevation(-2.0f);
+            if (AgriInput.GetMouseButtonDown(1))
             {
-                _rightDownPos = Input.mousePosition;
+                _rightDownPos = AgriInput.MousePosition;
                 _trackingRightClick = true;
             }
-            if (Input.GetMouseButtonUp(1) && _trackingRightClick)
+            if (AgriInput.GetMouseButtonUp(1) && _trackingRightClick)
             {
                 _trackingRightClick = false;
-                if ((Input.mousePosition - _rightDownPos).sqrMagnitude < 64f)
+                if ((AgriInput.MousePosition - _rightDownPos).sqrMagnitude < 64f)
                 {
                     CancelStroke();
                     return;
@@ -345,14 +346,14 @@ namespace AgriSkyline3D.Roads
                     if (_cursorMarkerRenderer != null)
                         _cursorMarkerRenderer.sharedMaterial = CityAssetLoader.GetPaletteMaterial("CSPreviewUpgradeGold", new Color(1.0f, 0.78f, 0.18f, 0.88f), 0.35f, 0f, emissive: true);
                 }
-                if (Input.GetMouseButtonDown(0))
+                if (AgriInput.GetMouseButtonDown(0))
                     TryUpgradeRoadAtCursor(pt);
                 return;
             }
 
             // 90° / 45° Snapping Guideline Beam during drawing stroke (hold Alt for free angle)
             _snapAngleLabel = "";
-            bool freeAlt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+            bool freeAlt = AgriInput.IsAltHeld();
             if (_clickStage >= 1 && snappedNode == null && !snappedToGrid && snappedMidSeg == null && !freeAlt)
             {
                 Vector3 anchor = _clickStage == 2 ? _ctrlPt : _startPt;
@@ -401,26 +402,24 @@ namespace AgriSkyline3D.Roads
             if (_clickStage == 0)
             {
                 if (_previewGO != null) _previewGO.SetActive(false);
-                if (Input.GetMouseButtonDown(0))
+                if (AgriInput.GetMouseButtonDown(0))
                 {
-                    if (IsMountainAtWorld(pt))
-                    {
-                        CitySimulationManager.Instance?.Notify("Không thể đặt điểm đường trên địa hình núi cao!");
-                        return;
-                    }
                     if (IsLockedOutsideBorder(pt))
                     {
                         CitySimulationManager.Instance?.Notify("Viền quy hoạch đang KHÓA — không thể đặt đường ngoài vùng quy hoạch!");
                         return;
                     }
+                    bool onMtn = IsMountainAtWorld(pt);
                     _startPt = pt;
                     _startNode = snappedNode;
                     _startMidSeg = snappedNode == null ? snappedMidSeg : null;
                     _startMidT = snappedMidT;
                     _clickStage = 1;
-                    CitySimulationManager.Instance?.Notify(DrawMode == RoadDrawMode.Curved
-                        ? "Đường Cong: Click điểm UỐN cong (Chuột phải: Hủy)"
-                        : "Đường Thẳng: Click điểm CUỐI để dựng đường (Chuột phải: Hủy)");
+                    CitySimulationManager.Instance?.Notify(onMtn
+                        ? "Đường Đèo: Đang đặt điểm trên núi — kéo xuống/lên để mở đèo (Chuột phải: Hủy)"
+                        : (DrawMode == RoadDrawMode.Curved
+                            ? "Đường Cong: Click điểm UỐN cong (Chuột phải: Hủy)"
+                            : "Đường Thẳng: Click điểm CUỐI để dựng đường (Chuột phải: Hủy)"));
                 }
             }
             else if (_clickStage == 1)
@@ -428,7 +427,7 @@ namespace AgriSkyline3D.Roads
                 Vector3 previewCtrl = DrawMode == RoadDrawMode.Straight ? (_startPt + pt) * 0.5f : pt;
                 UpdatePreviewRibbon(_startPt, previewCtrl, pt, SelectedRoadType);
 
-                if (Input.GetMouseButtonDown(0))
+                if (AgriInput.GetMouseButtonDown(0))
                 {
                     if (DrawMode == RoadDrawMode.Straight)
                     {
@@ -451,7 +450,7 @@ namespace AgriSkyline3D.Roads
             else if (_clickStage == 2)
             {
                 UpdatePreviewRibbon(_startPt, _ctrlPt, pt, SelectedRoadType);
-                if (Input.GetMouseButtonDown(0))
+                if (AgriInput.GetMouseButtonDown(0))
                 {
                     CommitSegment(_startNode, _startPt, _ctrlPt, snappedNode, pt, SelectedRoadType,
                         _startMidSeg, _startMidT, snappedNode == null ? snappedMidSeg : null, snappedMidT);
@@ -474,26 +473,33 @@ namespace AgriSkyline3D.Roads
             _previewMF.sharedMesh = m;
 
             float estLen = EstimateCurveLength(a, ctrl, b);
+            float maxGrade = EstimateMaxGrade(a, ctrl, b);
+            int gradePct = Mathf.RoundToInt(maxGrade * 100f);
+            bool tooSteep = maxGrade > MaxRoadGrade;
             bool crossesMountain = CurveCrossesMountain(a, ctrl, b);
             bool lockedOut = IsLockedOutsideBorder(a) || IsLockedOutsideBorder(b);
             bool bridge = IsBridgeSpan(a, ctrl, b);
-            int estCost = Mathf.RoundToInt(estLen * GetCostPerMeter(type) * (bridge ? 1.5f : 1.0f));
-            string kind = bridge ? "CẦU TREO" : (CurrentElevation > 0.5f ? "CẦU VƯỢT" : "ĐƯỜNG");
+            float mult = bridge ? 1.5f : (crossesMountain ? 1.4f : 1.0f);
+            int estCost = Mathf.RoundToInt(estLen * GetCostPerMeter(type) * mult);
+            string kind = bridge ? "CẦU TREO" : (crossesMountain ? "ĐƯỜNG ĐÈO" : (CurrentElevation > 0.5f ? "CẦU VƯỢT" : "ĐƯỜNG"));
             bool affordable = CitySimulationManager.Instance == null || CitySimulationManager.Instance.Budget >= estCost;
-            if (crossesMountain)
-            {
-                AgriSkyline3D.UI.CityHUDController.Instance?.ShowBuildCostPill("KHÔNG THỂ XÂY TRÊN NÚI", false);
-                CitySimulationManager.Instance?.Notify("Địa hình núi cao: Không thể xây đường đè lên núi!");
-            }
-            else if (lockedOut)
+            if (lockedOut)
             {
                 AgriSkyline3D.UI.CityHUDController.Instance?.ShowBuildCostPill("VIỀN ĐANG KHÓA", false);
                 CitySimulationManager.Instance?.Notify("Viền quy hoạch đang KHÓA — mở khóa trong Cài đặt để xây ra ngoài!");
             }
+            else if (tooSteep)
+            {
+                AgriSkyline3D.UI.CityHUDController.Instance?.ShowBuildCostPill($"QUÁ DỐC · {gradePct}% (Tối đa 26%)", false);
+                CitySimulationManager.Instance?.Notify($"Quá dốc ({gradePct}% > 26%)! Hãy kéo dài hơn một chút hoặc uốn cong ôm theo sườn đồi!");
+            }
             else
             {
-                AgriSkyline3D.UI.CityHUDController.Instance?.ShowBuildCostPill($"{kind} · {estLen:0.0}m · -${estCost:N0}", affordable);
-                CitySimulationManager.Instance?.Notify($"{kind} · Dài {estLen:0.0}m · Chi phí dự kiến: ${estCost:N0} · Cao độ: +{CurrentElevation:0}m{_snapAngleLabel}");
+                string slopeTag = gradePct >= 4 ? $" · Dốc {gradePct}%" : "";
+                AgriSkyline3D.UI.CityHUDController.Instance?.ShowBuildCostPill($"{kind}{slopeTag} · {estLen:0.0}m · -${estCost:N0}", affordable);
+                CitySimulationManager.Instance?.Notify(crossesMountain
+                    ? $"ĐƯỜNG ĐÈO qua núi{slopeTag} · Dài {estLen:0.0}m · Chi phí (+40% kè đá): ${estCost:N0}{_snapAngleLabel}"
+                    : $"{kind}{slopeTag} · Dài {estLen:0.0}m · Chi phí dự kiến: ${estCost:N0} · Cao độ: +{CurrentElevation:0}m{_snapAngleLabel}");
             }
         }
 
@@ -510,6 +516,52 @@ namespace AgriSkyline3D.Roads
             if (grid == null) return false;
             var t = SampleTileAtWorld(grid, p);
             return t != null && t.Terrain == TerrainKind.Mountain;
+        }
+
+        // Comfortable playable slope limit for mountain pass roads (Đường Đèo): 26% (0.26f)
+        // Smooth enough for realistic winding passes, forgiving enough to draw effortlessly!
+        private const float MaxRoadGrade = 0.26f;
+
+        private static float EstimateMaxGrade(Vector3 a, Vector3 ctrl, Vector3 b)
+        {
+            var grid = CityGridManager.Instance;
+            float maxGrade = 0f;
+
+            // Direct end-to-end slope check so jumping across a valley onto a cliff is always caught
+            float totalHoriz = Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+            if (totalHoriz > 0.25f)
+                maxGrade = Mathf.Abs(b.y - a.y) / totalHoriz;
+
+            const int samples = 14;
+            Vector3 prev = a;
+            float prevY = prev.y;
+            if (grid != null)
+            {
+                var t0 = SampleTileAtWorld(grid, prev);
+                if (t0 != null && !t0.IsWaterRiver) prevY = Mathf.Max(prevY, t0.ElevationY);
+            }
+
+            for (int i = 1; i <= samples; i++)
+            {
+                float t = i / (float)samples;
+                float u = 1f - t;
+                Vector3 cur = u * u * a + 2f * u * t * ctrl + t * t * b;
+                float curY = cur.y;
+                if (grid != null)
+                {
+                    var tc = SampleTileAtWorld(grid, cur);
+                    if (tc != null && !tc.IsWaterRiver) curY = Mathf.Max(curY, tc.ElevationY);
+                }
+                float horiz = Vector2.Distance(new Vector2(prev.x, prev.z), new Vector2(cur.x, cur.z));
+                if (horiz > 0.25f)
+                {
+                    float g = Mathf.Abs(curY - prevY) / horiz;
+                    if (g > maxGrade) maxGrade = g;
+                }
+                prev = cur;
+                prevY = curY;
+            }
+            return maxGrade;
         }
 
         private static bool CurveCrossesMountain(Vector3 a, Vector3 ctrl, Vector3 b)
@@ -542,11 +594,7 @@ namespace AgriSkyline3D.Roads
             float len = EstimateCurveLength(pA, ctrl, pB);
             if (len < 0.8f) return;
 
-            if (CurveCrossesMountain(pA, ctrl, pB))
-            {
-                CitySimulationManager.Instance?.Notify("Không thể xây đường đè lên địa hình núi!");
-                return;
-            }
+            bool crossesMountain = CurveCrossesMountain(pA, ctrl, pB);
             if (IsLockedOutsideBorder(pA) || IsLockedOutsideBorder(pB))
             {
                 CitySimulationManager.Instance?.Notify("Viền quy hoạch đang KHÓA — không thể kéo đường ra ngoài!");
@@ -554,7 +602,15 @@ namespace AgriSkyline3D.Roads
             }
 
             bool bridge = IsBridgeSpan(pA, ctrl, pB);
-            int cost = Mathf.RoundToInt(len * GetCostPerMeter(type) * (bridge ? 1.5f : 1.0f));
+            float maxGrade = EstimateMaxGrade(pA, ctrl, pB);
+            if (maxGrade > MaxRoadGrade)
+            {
+                int pct = Mathf.RoundToInt(maxGrade * 100f);
+                CitySimulationManager.Instance?.Notify($"Không thể xây! Độ dốc {pct}% vượt giới hạn 26% — hãy kéo dài hơn hoặc uốn vòng theo sườn núi!");
+                return;
+            }
+            float mult = bridge ? 1.5f : (crossesMountain ? 1.4f : 1.0f);
+            int cost = Mathf.RoundToInt(len * GetCostPerMeter(type) * mult);
 
             RoadNode nodeA = nA;
             if (nodeA == null && midSegA != null && _segments.Contains(midSegA))
@@ -639,7 +695,31 @@ namespace AgriSkyline3D.Roads
                 if (cap > tile.SplineRoadCapacity)
                     tile.SplineRoadCapacity = cap;
 
-                if (tile.Zone == ZoneType.EmptyGrass && tile.HasWildForest)
+                // Automatically grade/terrace mountain & hill terrain smoothly to meet the road deck (Cities: Skylines style!)
+                if (!tile.IsWaterRiver && !seg.IsBridge && (tile.Terrain == TerrainKind.Mountain || tile.Terrain == TerrainKind.Hill || tile.Terrain == TerrainKind.RockOutcrop))
+                {
+                    tile.ElevationY = Mathf.Lerp(tile.ElevationY, Mathf.Max(0f, p.y), 0.85f);
+                }
+
+                if (tile.Terrain == TerrainKind.Mountain || tile.Terrain == TerrainKind.RockOutcrop)
+                {
+                    // Carve clean mountain pass cut & clear neighboring overhanging cliffs/rocks so nothing clips the road!
+                    grid.RefreshTileVisual(tile);
+                    for (int dy = -1; dy <= 1; dy++)
+                    {
+                        for (int dx = -1; dx <= 1; dx++)
+                        {
+                            if (dx == 0 && dy == 0) continue;
+                            var nb = grid.GetTile(gx + dx, gy + dy);
+                            if (nb != null && (nb.Terrain == TerrainKind.Mountain || nb.Terrain == TerrainKind.RockOutcrop))
+                            {
+                                nb.SplineRoadCount++;
+                                grid.RefreshTileVisual(nb);
+                            }
+                        }
+                    }
+                }
+                else if (tile.Zone == ZoneType.EmptyGrass && (tile.HasWildForest || tile.Terrain == TerrainKind.Hill))
                 {
                     tile.HasWildForest = false;
                     grid.RefreshTileVisual(tile);
@@ -666,6 +746,7 @@ namespace AgriSkyline3D.Roads
 
             WaterSewageManager.Instance?.MarkDirty();
             PowerGridManager.Instance?.MarkDirty();
+            SmoothTerrainMesh.Instance?.MarkDirty();
         }
 
         private void UnregisterSegmentTiles(RoadSegment seg)
@@ -970,8 +1051,80 @@ namespace AgriSkyline3D.Roads
                 }
             }
 
-            // 6. Suspension Bridge Piers & Towers when crossing River or Elevated!
-            if (seg.IsBridge)
+            // 6. Suspension Bridge Piers & Towers ONLY over Water or manual Overpass elevation;
+            //    Mountain Pass Roads (Đường Đèo Việt Nam: Hải Vân / Mã Pí Lèng / Pha Đin) get stone retaining wall + guardrails + red-white guide posts!
+            bool isMountainPass = !seg.IsBridge && CurveCrossesMountain(seg.NodeA.Position, seg.ControlPoint, seg.NodeB.Position);
+            if (isMountainPass)
+            {
+                Material wallMat = CityAssetLoader.GetPaletteMaterial("PassStoneWall", new Color(0.42f, 0.41f, 0.39f), 0.14f);
+                Material railSteelMat = CityAssetLoader.GetPaletteMaterial("PassGuardrail", new Color(0.76f, 0.78f, 0.80f), 0.35f, 0.35f);
+                Material postWhiteMat = CityAssetLoader.GetPaletteMaterial("PassPostWhite", new Color(0.95f, 0.95f, 0.96f), 0.25f);
+                Material postRedMat = CityAssetLoader.GetPaletteMaterial("PassPostRed", new Color(0.86f, 0.18f, 0.16f), 0.25f, 0f, emissive: true);
+
+                int passSteps = Mathf.Max(6, Mathf.CeilToInt(seg.Length / 1.4f));
+                for (int i = 0; i <= passSteps; i++)
+                {
+                    float t = i / (float)passSteps;
+                    Vector3 pos = seg.Eval(t);
+                    Vector3 tan = seg.EvalTangent(t);
+                    Vector3 flatTan = new Vector3(tan.x, 0f, tan.z).normalized;
+                    if (flatTan.sqrMagnitude < 0.001f) flatTan = Vector3.forward;
+                    Vector3 side = Vector3.Cross(Vector3.up, flatTan).normalized;
+                    Quaternion rot = Quaternion.LookRotation(flatTan);
+
+                    // Stone retaining wall / embankment (kè đá ta-luy âm) anchoring road into the slope
+                    if (i < passSteps)
+                    {
+                        float tMid = (i + 0.5f) / passSteps;
+                        Vector3 midPos = seg.Eval(tMid);
+                        float segLen = seg.Length / passSteps + 0.18f;
+                        var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        wall.transform.SetParent(root.transform);
+                        wall.transform.position = new Vector3(midPos.x, midPos.y - 0.85f, midPos.z);
+                        wall.transform.rotation = rot;
+                        wall.transform.localScale = new Vector3(w + 0.28f, 1.7f, segLen);
+                        Destroy(wall.GetComponent<Collider>());
+                        wall.GetComponent<Renderer>().sharedMaterial = wallMat;
+
+                        // Low concrete/steel guardrails along both edges (no giant suspension towers!)
+                        foreach (float sgn in new[] { -1f, 1f })
+                        {
+                            var gr = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                            gr.transform.SetParent(root.transform);
+                            gr.transform.position = midPos + side * (sgn * (w * 0.5f + 0.08f)) + Vector3.up * 0.20f;
+                            gr.transform.rotation = rot;
+                            gr.transform.localScale = new Vector3(0.08f, 0.16f, segLen);
+                            Destroy(gr.GetComponent<Collider>());
+                            gr.GetComponent<Renderer>().sharedMaterial = railSteelMat;
+                        }
+                    }
+
+                    // Vietnamese red-white reflective guide posts (cọc tiêu đường đèo) every ~2.4m
+                    if (i % 2 == 0)
+                    {
+                        foreach (float sgn in new[] { -1f, 1f })
+                        {
+                            Vector3 pBase = pos + side * (sgn * (w * 0.5f + 0.14f));
+                            var post = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                            post.transform.SetParent(root.transform);
+                            post.transform.position = pBase + Vector3.up * 0.26f;
+                            post.transform.rotation = rot;
+                            post.transform.localScale = new Vector3(0.09f, 0.52f, 0.09f);
+                            Destroy(post.GetComponent<Collider>());
+                            post.GetComponent<Renderer>().sharedMaterial = postWhiteMat;
+
+                            var cap = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                            cap.transform.SetParent(root.transform);
+                            cap.transform.position = pBase + Vector3.up * 0.44f;
+                            cap.transform.rotation = rot;
+                            cap.transform.localScale = new Vector3(0.10f, 0.14f, 0.10f);
+                            Destroy(cap.GetComponent<Collider>());
+                            cap.GetComponent<Renderer>().sharedMaterial = postRedMat;
+                        }
+                    }
+                }
+            }
+            else if (seg.IsBridge)
             {
                 Material pierMat = CityAssetLoader.GetPaletteMaterial("RockGrey", new Color(0.46f, 0.49f, 0.52f), 0.2f);
                 Material cableMat = CityAssetLoader.GetPaletteMaterial("SteelBlue", new Color(0.35f, 0.46f, 0.58f), 0.5f, 0.4f);
@@ -1139,6 +1292,7 @@ namespace AgriSkyline3D.Roads
             RestoreSegment(rec);
             WaterSewageManager.Instance?.MarkDirty();
             PowerGridManager.Instance?.MarkDirty();
+            SmoothTerrainMesh.Instance?.MarkDirty();
         }
 
         public bool RemoveSegmentMatching(SavedSplineRoadRecord rec)
@@ -1424,7 +1578,9 @@ namespace AgriSkyline3D.Roads
         private bool IsBridgeSpan(Vector3 a, Vector3 ctrl, Vector3 b)
         {
             if (a.y < -0.5f || b.y < -0.5f) return false; // Subterranean tunnel!
-            if (CurrentElevation >= 1.2f || a.y >= 1.2f || b.y >= 1.2f) return true;
+            // Only treat as suspension bridge when explicitly elevated (manual overpass) or crossing water —
+            // NOT simply because the road lies on natural high mountain terrain!
+            if (CurrentElevation >= 1.2f) return true;
             var grid = CityGridManager.Instance;
             if (grid == null) return false;
             for (int i = 1; i <= 5; i++)
@@ -1462,7 +1618,7 @@ namespace AgriSkyline3D.Roads
             snappedMidSeg = null;
             snappedMidT = 0f;
             if (Camera.main == null) return false;
-            Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+            Ray ray = Camera.main.ScreenPointToRay(AgriInput.MousePosition);
             Plane ground = new Plane(Vector3.up, new Vector3(0f, 0.0f, 0f));
             if (ground.Raycast(ray, out float enter))
             {

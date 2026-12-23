@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.TextCore.LowLevel;
 using UnityEngine.TextCore.Text;
 using UnityEngine.UIElements;
@@ -232,7 +233,8 @@ namespace AgriSkyline3D.UI
                 (_mainMenuModal != null && !_mainMenuModal.ClassListContains("hidden")))
                 return true;
 
-            Vector2 panelPos = RuntimePanelUtils.ScreenToPanel(_root.panel, new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y));
+            Vector3 mPos = AgriInput.MousePosition;
+            Vector2 panelPos = RuntimePanelUtils.ScreenToPanel(_root.panel, new Vector2(mPos.x, Screen.height - mPos.y));
             VisualElement picked = _root.panel.Pick(panelPos);
             return picked != null && picked != _root && picked != _csRoot && picked != _pauseFrame && picked != _lblToast && picked != _lblBuildCostPill && picked != _bottomDock && picked != _subDrawerDock && picked != _hoverGuideBox;
         }
@@ -1565,27 +1567,26 @@ namespace AgriSkyline3D.UI
             if (!drawingRoad && (CityGridManager.Instance == null || !CityGridManager.Instance.IsDraggingPlan))
                 HideBuildCostPill();
             bool typingText = _root?.focusController?.focusedElement is TextField;
-            if (Input.GetKeyDown(KeyCode.F12))
+            if (AgriInput.GetKeyDown(Key.F12))
                 CaptureScreenshotPNG();
 
-            bool ctrlHeldAny = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) ||
-                               Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
-            if (ctrlHeldAny && Input.GetKeyDown(KeyCode.F))
+            bool ctrlHeldAny = AgriInput.IsCtrlHeld();
+            if (ctrlHeldAny && AgriInput.GetKeyDown(Key.F))
             {
                 ToggleQuickSearch();
                 return;
             }
             if (typingText)
             {
-                if (Input.GetKeyDown(KeyCode.Escape))
+                if (AgriInput.GetKeyDown(Key.Escape))
                     _quickSearchBox?.AddToClassList("hidden");
                 return;
             }
 
-            if (Input.GetKeyDown(KeyCode.H))
+            if (AgriInput.GetKeyDown(Key.H))
                 SetPhotoMode(!_isPhotoMode);
 
-            if (Input.GetKeyDown(KeyCode.Space))
+            if (AgriInput.GetKeyDown(Key.Space))
                 CitySimulationManager.Instance?.TogglePause();
 
             bool roadHotkeysAllowed = CityGridManager.Instance != null && CityGridManager.Instance.IsEditMode &&
@@ -1595,10 +1596,10 @@ namespace AgriSkyline3D.UI
                                       _activeCardActions.Count > 0;
             if (roadHotkeysAllowed)
             {
-                KeyCode[] numKeys = { KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6 };
+                Key[] numKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5, Key.Digit6 };
                 for (int ki = 0; ki < numKeys.Length && ki < _activeCardActions.Count; ki++)
                 {
-                    if (Input.GetKeyDown(numKeys[ki]))
+                    if (AgriInput.GetKeyDown(numKeys[ki]))
                     {
                         _activeCardActions[ki]?.Invoke();
                         break;
@@ -1606,38 +1607,37 @@ namespace AgriSkyline3D.UI
                 }
             }
 
-            bool ctrlHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl) ||
-                            Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
+            bool ctrlHeld = AgriInput.IsCtrlHeld();
             bool blockUndoKeys = (_root?.focusController?.focusedElement is TextField) ||
                                  (CompensationSystem.Instance != null && CompensationSystem.Instance.HasPendingRequest) ||
                                  (_mainMenuModal != null && !_mainMenuModal.ClassListContains("hidden"));
             if (ctrlHeld && !blockUndoKeys)
             {
-                bool shiftHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-                if (Input.GetKeyDown(KeyCode.Z))
+                bool shiftHeld = AgriInput.IsShiftHeld();
+                if (AgriInput.GetKeyDown(Key.Z))
                 {
                     if (shiftHeld) TriggerRedo();
                     else TriggerUndo();
                 }
-                else if (Input.GetKeyDown(KeyCode.Y))
+                else if (AgriInput.GetKeyDown(Key.Y))
                 {
                     TriggerRedo();
                 }
             }
-            if (Input.GetKeyDown(KeyCode.N) && CityGridManager.Instance != null)
+            if (AgriInput.GetKeyDown(Key.N) && CityGridManager.Instance != null)
                 CityGridManager.Instance.RegenerateNewSeedMap();
-            if (Input.GetKeyDown(KeyCode.M))
+            if (AgriInput.GetKeyDown(Key.M))
             {
                 CityAudioManager.Instance?.ToggleMute();
                 CitySimulationManager.Instance?.Notify(CityAudioManager.Instance != null && CityAudioManager.Instance.Muted ? "Đã tắt âm thanh nền (M)" : "Đã bật âm thanh nền thành phố (M)");
             }
-            if (Input.GetKeyDown(KeyCode.T))
+            if (AgriInput.GetKeyDown(Key.T))
                 DayNightSeasonManager.Instance?.ToggleDayNightFast();
-            if (Input.GetKeyDown(KeyCode.F5))
+            if (AgriInput.GetKeyDown(Key.F5))
                 CitySaveSystem.SaveCity();
-            if (Input.GetKeyDown(KeyCode.F9))
+            if (AgriInput.GetKeyDown(Key.F9))
                 CitySaveSystem.LoadCity();
-            if (Input.GetKeyDown(KeyCode.Escape))
+            if (AgriInput.GetKeyDown(Key.Escape))
             {
                 if (_settingsModal != null && !_settingsModal.ClassListContains("hidden"))
                     _settingsModal.AddToClassList("hidden");
@@ -1650,7 +1650,7 @@ namespace AgriSkyline3D.UI
                     HideBuildingInspector();
             }
             // Quick hotkey X to toggle Xóa Phân Ô (ZoneClear) directly!
-            if (Input.GetKeyDown(KeyCode.X) && CityGridManager.Instance != null)
+            if (AgriInput.GetKeyDown(Key.X) && CityGridManager.Instance != null)
             {
                 _hasActiveGridTool = true;
                 CityGridManager.Instance.IsBulldozerMode = false;
@@ -1659,7 +1659,7 @@ namespace AgriSkyline3D.UI
                 CityGridManager.Instance.SetZoningOverlay(true);
                 CitySimulationManager.Instance?.Notify("XÓA PHÂN Ô (Phím X): Click hoặc kéo chuột qua ô đã tô sai để xóa (Miễn phí)!");
             }
-            if (Input.GetKeyDown(KeyCode.B) && CityGridManager.Instance != null)
+            if (AgriInput.GetKeyDown(Key.B) && CityGridManager.Instance != null)
             {
                 CityGridManager.Instance.IsBulldozerMode = !CityGridManager.Instance.IsBulldozerMode;
                 _btnBulldoze?.EnableInClassList("active", CityGridManager.Instance.IsBulldozerMode);

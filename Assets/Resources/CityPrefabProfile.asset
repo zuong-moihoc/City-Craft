@@ -25,6 +25,17 @@ MonoBehaviour:
   WindTurbine: {fileID: 100002, guid: 0b6fafa63b69b174584365f2641586a4, type: 3}
   WaterTower: {fileID: 8624116218910402449, guid: 45b9d5954cfba0843974a7ff319f832e, type: 3}
   ForestTrees: {fileID: 2222111361404534124, guid: 88f2fd29f58b9734683512546acec310, type: 3}
+  MountainPrefabs:
+  - {fileID: 100000, guid: dac1a631b172e66469fb09e9987bcf57, type: 3}
+  - {fileID: 7405846476849542632, guid: c6308cb7062fac34e8e50600086b12a1, type: 3}
+  - {fileID: 5202732821079448320, guid: cebfacc247a640945a2c30b442202fca, type: 3}
+  - {fileID: 4680757731160225450, guid: 0fde05fa0f3321942a21896ff4f0856f, type: 3}
+  RockPrefabs:
+  - {fileID: 8783306491908617939, guid: f02116c209ecd9e488fc4d2cd8996133, type: 3}
+  - {fileID: 1576488453971893466, guid: a778b631c6253a04899cb31bad047c81, type: 3}
+  - {fileID: 100000, guid: 9ec25066ec33fa84d9227e27c5f5a8a0, type: 3}
+  - {fileID: 7405846476849542632, guid: c6308cb7062fac34e8e50600086b12a1, type: 3}
+  - {fileID: 5202732821079448320, guid: cebfacc247a640945a2c30b442202fca, type: 3}
   AgriSilo: {fileID: 2767556043273380635, guid: bc0f28e5bc04ef54a9b56ebeae78ac48, type: 3}
   FoodFactory: {fileID: 100000, guid: f6674c1362ba984468bc1e71a2323d66, type: 3}
   BusStop: {fileID: 100000, guid: 8fa324388c16b5c4eac9846338b35b17, type: 3}

@@ -20,6 +20,8 @@ namespace AgriSkyline3D.Visuals
         public GameObject WindTurbine;
         public GameObject WaterTower;
         public GameObject ForestTrees;
+        public GameObject[] MountainPrefabs;
+        public GameObject[] RockPrefabs;
 
         public GameObject AgriSilo;
         public GameObject FoodFactory;

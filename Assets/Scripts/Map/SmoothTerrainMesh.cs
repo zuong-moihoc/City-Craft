@@ -233,10 +233,39 @@ namespace AgriSkyline3D.Map
 
             // Keep built/road tiles completely flat so buildings & roads never float or clip
             var centerTile = grid.GetTile(Mathf.Clamp(Mathf.RoundToInt(gx), 0, grid.Width - 1), Mathf.Clamp(Mathf.RoundToInt(gz), 0, grid.Height - 1));
-            if (centerTile != null && centerTile.Zone == ZoneType.EmptyGrass && !centerTile.IsWaterRiver && !centerTile.IsRoad)
+            bool nearRoad = false;
+            if (centerTile != null)
             {
-                float micro = (Mathf.PerlinNoise(gx * 0.65f + 11.3f, gz * 0.65f + 5.7f) - 0.5f) * 0.08f;
-                h += micro;
+                for (int dz = -1; dz <= 1 && !nearRoad; dz++)
+                {
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        var nt = grid.GetTile(centerTile.GridPos.x + dx, centerTile.GridPos.y + dz);
+                        if (nt != null && (nt.IsRoad || nt.SplineRoadCount > 0)) { nearRoad = true; break; }
+                    }
+                }
+            }
+            if (centerTile != null && centerTile.Zone == ZoneType.EmptyGrass && !centerTile.IsWaterRiver && !nearRoad)
+            {
+                if (centerTile.Terrain == TerrainKind.Mountain)
+                {
+                    // Gentle organic mountain undulation (smooth green/rock ridges, no sharp spikes!)
+                    float r1 = Mathf.PerlinNoise(gx * 0.22f + 4.1f, gz * 0.22f + 8.7f) - 0.5f;
+                    float r2 = Mathf.PerlinNoise(gx * 0.52f + 17.3f, gz * 0.52f + 3.9f) - 0.5f;
+                    h += r1 * 0.52f + r2 * 0.22f;
+                }
+                else if (centerTile.Terrain == TerrainKind.Hill)
+                {
+                    // Soft rolling grassy hillock undulations
+                    float roll = Mathf.PerlinNoise(gx * 0.26f + 9.2f, gz * 0.26f + 2.4f) - 0.48f;
+                    float fine = (Mathf.PerlinNoise(gx * 0.72f + 13.1f, gz * 0.72f + 6.3f) - 0.5f) * 0.16f;
+                    h += roll * 0.48f + fine;
+                }
+                else
+                {
+                    float micro = (Mathf.PerlinNoise(gx * 0.55f + 11.3f, gz * 0.55f + 5.7f) - 0.5f) * 0.14f;
+                    h += micro;
+                }
             }
             return h;
         }
@@ -286,6 +315,50 @@ namespace AgriSkyline3D.Map
                     Color c11 = GetTileSurfaceColor(grid.GetTile(x1, z1), season);
 
                     Color c = Color.Lerp(Color.Lerp(c00, c10, tx), Color.Lerp(c01, c11, tx), tz);
+
+                    // Slope-based cliff rock, sunlit grassy crests & snow-capped peaks!
+                    float hC = SampleSmoothHeight(grid, gx, gz);
+                    float hX = SampleSmoothHeight(grid, gx + 0.45f, gz);
+                    float hZ = SampleSmoothHeight(grid, gx, gz + 0.45f);
+                    float slope = Mathf.Sqrt((hX - hC) * (hX - hC) + (hZ - hC) * (hZ - hC)) / 0.45f;
+
+                    var ct = grid.GetTile(Mathf.Clamp(Mathf.RoundToInt(gx), 0, grid.Width - 1), Mathf.Clamp(Mathf.RoundToInt(gz), 0, grid.Height - 1));
+                    bool isDry = ct != null && ct.Biome == BiomeKind.DryCanyon;
+
+                    if (hC > 0.35f)
+                    {
+                        // Sunlit emerald crest tint on rolling grassy hills (gentle slopes)
+                        if (slope < 0.7f && hC < 4.4f && season != SeasonType.Winter)
+                        {
+                            float meadowT = Mathf.Clamp01((hC - 0.35f) / 2.2f) * (1f - slope / 0.7f);
+                            Color meadow = season == SeasonType.Autumn
+                                ? new Color(0.56f, 0.48f, 0.20f)
+                                : (isDry ? new Color(0.68f, 0.54f, 0.30f) : new Color(0.36f, 0.54f, 0.22f));
+                            c = Color.Lerp(c, meadow, meadowT * 0.52f);
+                        }
+
+                        // Steep cliff faces turn layered granite/slate rock (or terracotta sandstone in DryCanyon)
+                        if (slope > 0.48f)
+                        {
+                            float rockT = Mathf.Clamp01((slope - 0.48f) / 0.65f);
+                            float strata = 0.88f + 0.14f * Mathf.Sin(hC * 3.1f + Mathf.PerlinNoise(gx * 0.8f, gz * 0.8f) * 2.2f);
+                            Color cliff = isDry
+                                ? new Color(0.54f, 0.36f, 0.23f) * strata
+                                : new Color(0.42f, 0.45f, 0.49f) * strata;
+                            c = Color.Lerp(c, cliff, rockT * 0.88f);
+                        }
+
+                        // High mountain ridge caps: warm mossy stone (snow only in Winter!)
+                        if (!isDry && hC >= 3.6f)
+                        {
+                            float peakNoise = (Mathf.PerlinNoise(gx * 0.8f + 2.7f, gz * 0.8f + 13.4f) - 0.5f) * 0.6f;
+                            float peakT = Mathf.Clamp01((hC + peakNoise - 3.6f) / 1.6f) * Mathf.Clamp01(1.35f - slope * 0.45f);
+                            Color capColor = season == SeasonType.Winter
+                                ? new Color(0.90f, 0.93f, 0.97f)
+                                : new Color(0.42f, 0.49f, 0.36f);
+                            c = Color.Lerp(c, capColor, peakT * 0.75f);
+                        }
+                    }
 
                     // Subtle organic soil/grass grain breaks up flat low-poly uniformity
                     float grain = (Mathf.PerlinNoise(gx * 2.3f + 3.1f, gz * 2.3f + 9.4f) - 0.5f) * 0.06f;
@@ -340,8 +413,17 @@ namespace AgriSkyline3D.Map
             if (t.Terrain == TerrainKind.FertileLoam)
                 return t.Biome == BiomeKind.TropicalDelta ? new Color(0.24f, 0.48f, 0.16f) : new Color(0.36f, 0.44f, 0.14f);
 
-            if (t.Terrain == TerrainKind.Hill || t.Terrain == TerrainKind.Mountain)
-                return t.Biome == BiomeKind.DryCanyon ? new Color(0.60f, 0.44f, 0.24f) : new Color(0.26f, 0.40f, 0.20f);
+            if (t.Terrain == TerrainKind.Mountain)
+            {
+                if (t.Biome == BiomeKind.DryCanyon)
+                    return t.ElevationY >= 5.5f ? new Color(0.72f, 0.52f, 0.36f) : new Color(0.54f, 0.36f, 0.22f);
+                if (t.ElevationY >= 6.0f) return new Color(0.86f, 0.90f, 0.95f); // Snow-capped alpine peak
+                if (t.ElevationY >= 4.2f) return new Color(0.46f, 0.48f, 0.52f); // Exposed granite rock face
+                return new Color(0.32f, 0.38f, 0.28f);                           // Mossy alpine slope
+            }
+
+            if (t.Terrain == TerrainKind.Hill)
+                return t.Biome == BiomeKind.DryCanyon ? new Color(0.60f, 0.44f, 0.24f) : new Color(0.28f, 0.42f, 0.21f);
 
             switch (t.Biome)
             {
