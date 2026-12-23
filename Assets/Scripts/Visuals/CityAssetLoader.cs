@@ -212,6 +212,26 @@ namespace AgriSkyline3D.Visuals
                 return GetPaletteMaterial("StoneWall", new Color(0.49f, 0.47f, 0.43f), 0.14f);
             if (groupName.StartsWith("StoneDark_"))
                 return GetPaletteMaterial("StoneDark", new Color(0.33f, 0.31f, 0.28f), 0.12f);
+            if (groupName.StartsWith("MeadowSun_"))
+                return GetPaletteMaterial("MeadowSun", new Color(0.46f, 0.75f, 0.30f), 0.16f);
+            if (groupName.StartsWith("PineDark_"))
+                return GetPaletteMaterial("PineDark", new Color(0.14f, 0.38f, 0.22f), 0.18f);
+            if (groupName.StartsWith("PineBright_"))
+                return GetPaletteMaterial("PineBright", new Color(0.24f, 0.54f, 0.28f), 0.20f);
+            if (groupName.StartsWith("TrunkBark_"))
+                return GetPaletteMaterial("TrunkBark", new Color(0.38f, 0.25f, 0.16f), 0.12f);
+            if (groupName.StartsWith("CliffSun_"))
+                return GetPaletteMaterial("CliffSun", new Color(0.62f, 0.64f, 0.67f), 0.14f);
+            if (groupName.StartsWith("CliffShadow_"))
+                return GetPaletteMaterial("CliffShadow", new Color(0.31f, 0.36f, 0.43f), 0.12f);
+            if (groupName.StartsWith("CliffWarm_"))
+                return GetPaletteMaterial("CliffWarm", new Color(0.56f, 0.44f, 0.33f), 0.13f);
+            if (groupName.StartsWith("RidgeFrost_"))
+                return GetPaletteMaterial("RidgeFrost", new Color(0.86f, 0.90f, 0.94f), 0.28f);
+            if (groupName.StartsWith("StoneLight_"))
+                return GetPaletteMaterial("StoneLight", new Color(0.64f, 0.61f, 0.56f), 0.15f);
+            if (groupName.StartsWith("HazardYellow_"))
+                return GetPaletteMaterial("HazardYellow", new Color(0.98f, 0.78f, 0.12f), 0.35f);
 
             if (groupName.StartsWith("GlassSky_"))
             {

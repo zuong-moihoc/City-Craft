@@ -2220,8 +2220,8 @@ namespace AgriSkyline3D.Map
                     var mtn = CityAssetLoader.SpawnModel(null, mtnPath, group.transform, worldPos + Vector3.down * 0.35f, h2 * 360f);
                     if (mtn != null)
                     {
-                        float sXZ = Mathf.Lerp(0.38f, 0.58f, h3);
-                        float sY = Mathf.Lerp(0.42f, 0.68f, h4);
+                        float sXZ = Mathf.Lerp(0.42f, 0.64f, h3);
+                        float sY = Mathf.Lerp(0.48f, 0.78f, h4);
                         mtn.transform.localScale = new Vector3(sXZ, sY, sXZ);
                     }
                 }
@@ -2291,8 +2291,8 @@ namespace AgriSkyline3D.Map
                     var hill = CityAssetLoader.SpawnModel(null, hillPath, transform, worldPos + Vector3.down * 0.18f, h2 * 360f);
                     if (hill != null)
                     {
-                        float hs = Mathf.Lerp(0.34f, 0.48f, h3);
-                        hill.transform.localScale = new Vector3(hs, hs * Mathf.Lerp(0.9f, 1.18f, h1), hs);
+                        float hs = Mathf.Lerp(0.38f, 0.54f, h3);
+                        hill.transform.localScale = new Vector3(hs, hs * Mathf.Lerp(0.92f, 1.20f, h1), hs);
                     }
                     tile.BuildingVisual = hill;
                     return;
