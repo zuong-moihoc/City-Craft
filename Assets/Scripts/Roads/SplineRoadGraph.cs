@@ -53,9 +53,12 @@ namespace AgriSkyline3D.Roads
         public Vector3 ControlPoint;
         public SplineRoadType Type;
         public bool IsBridge;
+        public bool HasMountainTunnel;
         public float Length;
         public GameObject RootGO;
         public readonly List<Vector2Int> CoveredTiles = new List<Vector2Int>();
+        public readonly List<Vector2Int> SurfaceTiles = new List<Vector2Int>();
+        public readonly List<Vector2Int> TunnelTiles = new List<Vector2Int>();
 
         public Vector3 Eval(float t)
         {
@@ -110,6 +113,9 @@ namespace AgriSkyline3D.Roads
         private MeshFilter _previewMF;
         private MeshRenderer _previewMR;
         private Material _previewMat;
+        private GameObject _tunnelGhostGO;
+        private MeshFilter _tunnelGhostMF;
+        private MeshRenderer _tunnelGhostMR;
         private GameObject _cursorMarkerGO;
         private Renderer _cursorMarkerRenderer;
         private GameObject _cursorPinHead;
@@ -170,6 +176,15 @@ namespace AgriSkyline3D.Roads
                 _previewMat = CityAssetLoader.GetPaletteMaterial("CSPreviewCyan", new Color(0.18f, 0.72f, 1.0f, 0.75f), 0.35f, 0f, emissive: true);
                 _previewMR.sharedMaterial = _previewMat;
                 _previewGO.SetActive(false);
+            }
+            if (_tunnelGhostGO == null)
+            {
+                _tunnelGhostGO = new GameObject("SplineTunnelSurfaceGhost");
+                _tunnelGhostGO.transform.SetParent(transform);
+                _tunnelGhostMF = _tunnelGhostGO.AddComponent<MeshFilter>();
+                _tunnelGhostMR = _tunnelGhostGO.AddComponent<MeshRenderer>();
+                _tunnelGhostMR.sharedMaterial = CityAssetLoader.GetPaletteMaterial("CSPreviewTunnelGhost", new Color(0.18f, 0.82f, 1.0f, 0.85f), 0.35f, 0f, emissive: true);
+                _tunnelGhostGO.SetActive(false);
             }
             if (_cursorMarkerGO == null)
             {
@@ -292,6 +307,7 @@ namespace AgriSkyline3D.Roads
                 CancelStroke();
                 if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
                 if (_guideLineGO != null) _guideLineGO.SetActive(false);
+                if (_tunnelGhostGO != null) _tunnelGhostGO.SetActive(false);
                 SetPinVisualsVisible(false);
             }
         }
@@ -304,6 +320,7 @@ namespace AgriSkyline3D.Roads
             _startMidT = 0f;
             _snapAngleLabel = "";
             if (_previewGO != null) _previewGO.SetActive(false);
+            if (_tunnelGhostGO != null) _tunnelGhostGO.SetActive(false);
             if (_guideLineGO != null) _guideLineGO.SetActive(false);
             AgriSkyline3D.UI.CityHUDController.Instance?.HideBuildCostPill();
         }
@@ -363,6 +380,7 @@ namespace AgriSkyline3D.Roads
             if (CityGridManager.Instance == null || !CityGridManager.Instance.IsEditMode)
             {
                 if (_previewGO != null) _previewGO.SetActive(false);
+                if (_tunnelGhostGO != null) _tunnelGhostGO.SetActive(false);
                 if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
                 if (_guideLineGO != null) _guideLineGO.SetActive(false);
                 SetPinVisualsVisible(false);
@@ -374,6 +392,7 @@ namespace AgriSkyline3D.Roads
             if (CityGridManager.Instance.IsBulldozerMode)
             {
                 if (_previewGO != null) _previewGO.SetActive(false);
+                if (_tunnelGhostGO != null) _tunnelGhostGO.SetActive(false);
                 if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
                 if (_guideLineGO != null) _guideLineGO.SetActive(false);
                 SetPinVisualsVisible(false);
@@ -385,6 +404,7 @@ namespace AgriSkyline3D.Roads
 
             if (!IsActive)
             {
+                if (_tunnelGhostGO != null) _tunnelGhostGO.SetActive(false);
                 if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
                 if (_guideLineGO != null) _guideLineGO.SetActive(false);
                 SetPinVisualsVisible(false);
@@ -418,6 +438,7 @@ namespace AgriSkyline3D.Roads
             if (IsBlockedByHUD())
             {
                 if (_previewGO != null) _previewGO.SetActive(false);
+                if (_tunnelGhostGO != null) _tunnelGhostGO.SetActive(false);
                 if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
                 if (_guideLineGO != null) _guideLineGO.SetActive(false);
                 SetPinVisualsVisible(false);
@@ -426,6 +447,7 @@ namespace AgriSkyline3D.Roads
 
             if (!TryGetCursorWorldPoint(out Vector3 cursorPt, out RoadNode snappedNode, out bool snappedToGrid, out RoadSegment snappedMidSeg, out float snappedMidT))
             {
+                if (_tunnelGhostGO != null) _tunnelGhostGO.SetActive(false);
                 if (_cursorMarkerGO != null) _cursorMarkerGO.SetActive(false);
                 if (_guideLineGO != null) _guideLineGO.SetActive(false);
                 SetPinVisualsVisible(false);
@@ -442,6 +464,7 @@ namespace AgriSkyline3D.Roads
             if (IsUpgradeMode)
             {
                 if (_previewGO != null) _previewGO.SetActive(false);
+                if (_tunnelGhostGO != null) _tunnelGhostGO.SetActive(false);
                 if (_guideLineGO != null) _guideLineGO.SetActive(false);
                 if (_cursorMarkerGO != null)
                 {
@@ -532,6 +555,7 @@ namespace AgriSkyline3D.Roads
             if (_clickStage == 0)
             {
                 if (_previewGO != null) _previewGO.SetActive(false);
+                if (_tunnelGhostGO != null) _tunnelGhostGO.SetActive(false);
                 if (AgriInput.GetMouseButtonDown(0))
                 {
                     if (IsLockedOutsideBorder(pt))
@@ -616,13 +640,30 @@ namespace AgriSkyline3D.Roads
             float maxGrade = EstimateMaxGrade(a, ctrl, b);
             int gradePct = Mathf.RoundToInt(maxGrade * 100f);
             bool tooSteep = maxGrade > MaxRoadGrade;
+            bool hasTunnel = CurveHasMountainTunnel(a, ctrl, b);
             bool crossesMountain = CurveCrossesMountain(a, ctrl, b);
             bool lockedOut = IsLockedOutsideBorder(a) || IsLockedOutsideBorder(b);
             bool bridge = IsBridgeSpan(a, ctrl, b);
-            float mult = bridge ? 1.5f : (crossesMountain ? 1.4f : 1.0f);
+            float mult = bridge ? 1.5f : (hasTunnel ? 1.8f : (crossesMountain ? 1.4f : 1.0f));
             int estCost = Mathf.RoundToInt(estLen * GetCostPerMeter(type) * mult);
-            string kind = bridge ? "CẦU TREO" : (crossesMountain ? "ĐƯỜNG ĐÈO" : (CurrentElevation > 0.5f ? "CẦU VƯỢT" : "ĐƯỜNG"));
+            string kind = bridge ? "CẦU TREO" : (hasTunnel ? "HẦM XUYÊN NÚI" : (crossesMountain ? "ĐƯỜNG ĐÈO" : (CurrentElevation > 0.5f ? "CẦU VƯỢT" : "ĐƯỜNG")));
             bool affordable = CitySimulationManager.Instance == null || CitySimulationManager.Instance.Budget >= estCost;
+
+            if (_tunnelGhostGO != null)
+            {
+                if (hasTunnel && CityGridManager.Instance != null)
+                {
+                    _tunnelGhostGO.SetActive(true);
+                    Mesh gm = BuildSurfaceTraceRibbonMesh(CityGridManager.Instance, a, ctrl, b, 0.36f, 0.16f, 24);
+                    if (_tunnelGhostMF.sharedMesh != null) Destroy(_tunnelGhostMF.sharedMesh);
+                    _tunnelGhostMF.sharedMesh = gm;
+                }
+                else
+                {
+                    _tunnelGhostGO.SetActive(false);
+                }
+            }
+
             if (lockedOut)
             {
                 if (_previewMR != null)
@@ -643,6 +684,8 @@ namespace AgriSkyline3D.Roads
                 {
                     if (!affordable)
                         _previewMR.sharedMaterial = CityAssetLoader.GetPaletteMaterial("CSPreviewRed", new Color(0.95f, 0.24f, 0.22f, 0.78f), 0.35f, 0f, emissive: true);
+                    else if (hasTunnel)
+                        _previewMR.sharedMaterial = CityAssetLoader.GetPaletteMaterial("CSPreviewTunnelBlue", new Color(0.14f, 0.66f, 1.0f, 0.85f), 0.35f, 0f, emissive: true);
                     else if (crossesMountain || gradePct >= 4)
                         _previewMR.sharedMaterial = CityAssetLoader.GetPaletteMaterial("CSPreviewPassGold", new Color(0.98f, 0.76f, 0.20f, 0.78f), 0.35f, 0f, emissive: true);
                     else
@@ -650,9 +693,11 @@ namespace AgriSkyline3D.Roads
                 }
                 string slopeTag = gradePct >= 4 ? $" · Dốc {gradePct}%" : "";
                 AgriSkyline3D.UI.CityHUDController.Instance?.ShowBuildCostPill($"{kind}{slopeTag} · {estLen:0.0}m · -${estCost:N0}", affordable);
-                CitySimulationManager.Instance?.Notify(crossesMountain
-                    ? $"ĐƯỜNG ĐÈO qua núi{slopeTag} · Tự san taluy · Dài {estLen:0.0}m · Chi phí (+40% kè đá): ${estCost:N0}{_snapAngleLabel}"
-                    : $"{kind}{slopeTag} · Dài {estLen:0.0}m · Chi phí dự kiến: ${estCost:N0} · Cao độ: +{CurrentElevation:0}m{_snapAngleLabel}");
+                CitySimulationManager.Instance?.Notify(hasTunnel
+                    ? $"HẦM XUYÊN NÚI{slopeTag} · Giữ nguyên đỉnh núi & rừng cây · Dài {estLen:0.0}m · Chi phí (+80% khoan hầm): ${estCost:N0}{_snapAngleLabel}"
+                    : (crossesMountain
+                        ? $"ĐƯỜNG ĐÈO qua núi{slopeTag} · Tự san taluy · Dài {estLen:0.0}m · Chi phí (+40% kè đá): ${estCost:N0}{_snapAngleLabel}"
+                        : $"{kind}{slopeTag} · Dài {estLen:0.0}m · Chi phí dự kiến: ${estCost:N0} · Cao độ: +{CurrentElevation:0}m{_snapAngleLabel}"));
             }
         }
 
@@ -675,6 +720,30 @@ namespace AgriSkyline3D.Roads
         private const float TargetPassGrade = 0.16f;
         // Hard safety slope limit when snapping between two existing nodes at different heights (22%).
         private const float MaxRoadGrade = 0.22f;
+        // Minimum mountain rock cover above a road deck to bore an automatic Mountain Tunnel instead of cutting the peak.
+        private const float TunnelCoverThreshold = 1.55f;
+
+        private static bool IsSampleInMountainTunnel(CityGridManager grid, Vector3 p)
+        {
+            if (p.y < -0.45f) return true;
+            return grid != null && SmoothTerrainMesh.SampleOriginalWorldHeight(grid, p.x, p.z) - p.y >= TunnelCoverThreshold;
+        }
+
+        private static bool CurveHasMountainTunnel(Vector3 a, Vector3 ctrl, Vector3 b)
+        {
+            var grid = CityGridManager.Instance;
+            if (grid == null) return false;
+            const int samples = 18;
+            for (int i = 0; i <= samples; i++)
+            {
+                float t = i / (float)samples;
+                float u = 1f - t;
+                Vector3 p = u * u * a + 2f * u * t * ctrl + t * t * b;
+                if (IsSampleInMountainTunnel(grid, p))
+                    return true;
+            }
+            return false;
+        }
 
         private Vector3 ClampPointToSmoothPassGrade(Vector3 anchor, Vector3 targetPt, bool snappedToExisting)
         {
@@ -753,6 +822,7 @@ namespace AgriSkyline3D.Roads
             }
 
             bool bridge = IsBridgeSpan(pA, ctrl, pB);
+            bool hasTunnel = CurveHasMountainTunnel(pA, ctrl, pB);
             float maxGrade = EstimateMaxGrade(pA, ctrl, pB);
             if (maxGrade > MaxRoadGrade)
             {
@@ -760,7 +830,7 @@ namespace AgriSkyline3D.Roads
                 CitySimulationManager.Instance?.Notify($"Không thể xây! Độ dốc {pct}% vượt giới hạn 22% — hãy kéo dài hơn hoặc uốn vòng theo sườn núi!");
                 return false;
             }
-            float mult = bridge ? 1.5f : (crossesMountain ? 1.4f : 1.0f);
+            float mult = bridge ? 1.5f : (hasTunnel ? 1.8f : (crossesMountain ? 1.4f : 1.0f));
             int cost = Mathf.RoundToInt(len * GetCostPerMeter(type) * mult);
 
             RoadNode nodeA = nA;
@@ -796,6 +866,7 @@ namespace AgriSkyline3D.Roads
                 ControlPoint = ctrl,
                 Type = type,
                 IsBridge = bridge,
+                HasMountainTunnel = hasTunnel,
                 Length = len
             };
 
@@ -813,12 +884,14 @@ namespace AgriSkyline3D.Roads
                 posB = nodeB.Position,
                 typeInt = (int)type,
                 isBridge = bridge
-            }, cost, bridge ? "Xây Cầu Treo" : (crossesMountain ? "Mở Đường Đèo" : "Vẽ đường tự do"));
+            }, cost, bridge ? "Xây Cầu Treo" : (hasTunnel ? "Đào Hầm Xuyên Núi" : (crossesMountain ? "Mở Đường Đèo" : "Vẽ đường tự do")));
             CitySimulationManager.Instance?.Notify(bridge
                 ? $"Đã xây Cầu Treo cong ({len:0.0}m) · -${cost:N0}"
-                : (crossesMountain
-                    ? $"Đã mở ĐƯỜNG ĐÈO ({len:0.0}m, tự san taluy) · -${cost:N0}"
-                    : $"Đã dựng đường cong tự do ({len:0.0}m) · -${cost:N0}"));
+                : (hasTunnel
+                    ? $"Đã đào HẦM XUYÊN NÚI ({len:0.0}m · giữ nguyên đỉnh núi!) · -${cost:N0}"
+                    : (crossesMountain
+                        ? $"Đã mở ĐƯỜNG ĐÈO ({len:0.0}m, tự san taluy) · -${cost:N0}"
+                        : $"Đã dựng đường cong tự do ({len:0.0}m) · -${cost:N0}")));
             return true;
         }
 
@@ -828,11 +901,13 @@ namespace AgriSkyline3D.Roads
             if (grid == null) return;
 
             seg.CoveredTiles.Clear();
+            seg.SurfaceTiles.Clear();
+            seg.TunnelTiles.Clear();
             float ts = grid.TileSize;
             int cap = GetSplineCapacity(seg.Type);
             HashSet<Vector2Int> unique = new HashSet<Vector2Int>();
 
-            const int samples = 24;
+            const int samples = 28;
             for (int i = 0; i <= samples; i++)
             {
                 float t = i / (float)samples;
@@ -850,63 +925,27 @@ namespace AgriSkyline3D.Roads
                 if (cap > tile.SplineRoadCapacity)
                     tile.SplineRoadCapacity = cap;
 
-                // Automatically grade/terrace mountain & hill terrain smoothly to meet the road deck (Cities: Skylines style!)
-                if (!tile.IsWaterRiver && !seg.IsBridge && (tile.Terrain == TerrainKind.Mountain || tile.Terrain == TerrainKind.Hill || tile.Terrain == TerrainKind.RockOutcrop))
+                bool inTunnel = IsSampleInMountainTunnel(grid, p);
+                if (inTunnel)
                 {
-                    float targetY = Mathf.Max(0f, p.y);
-                    tile.ElevationY = Mathf.Lerp(tile.ElevationY, targetY, 0.85f);
-                    // Soften 1-ring neighboring shoulder slopes so the pass blends cleanly into the hillside (ta-luy)
-                    for (int dy = -1; dy <= 1; dy++)
-                    {
-                        for (int dx = -1; dx <= 1; dx++)
-                        {
-                            if (dx == 0 && dy == 0) continue;
-                            var nb = grid.GetTile(gx + dx, gy + dy);
-                            if (nb != null && !nb.IsWaterRiver && nb.SplineRoadCount == 0 && (nb.Terrain == TerrainKind.Mountain || nb.Terrain == TerrainKind.Hill))
-                                nb.ElevationY = Mathf.Lerp(nb.ElevationY, targetY, 0.35f);
-                        }
-                    }
+                    // Bore safely underground: NEVER flatten elevation or remove mountain trees/rocks overhead!
+                    seg.TunnelTiles.Add(coord);
+                    continue;
                 }
 
-                if (tile.Terrain == TerrainKind.Mountain || tile.Terrain == TerrainKind.RockOutcrop)
+                if (!seg.IsBridge && !tile.IsWaterRiver)
                 {
-                    // Carve clean mountain pass cut & clear neighboring overhanging cliffs/rocks so nothing clips the road!
-                    grid.RefreshTileVisual(tile);
-                    for (int dy = -1; dy <= 1; dy++)
+                    seg.SurfaceTiles.Add(coord);
+                    tile.SurfaceRoadCount++;
+
+                    if (tile.Terrain == TerrainKind.Mountain || tile.Terrain == TerrainKind.Hill || tile.Terrain == TerrainKind.RockOutcrop)
                     {
-                        for (int dx = -1; dx <= 1; dx++)
-                        {
-                            if (dx == 0 && dy == 0) continue;
-                            var nb = grid.GetTile(gx + dx, gy + dy);
-                            if (nb != null && (nb.Terrain == TerrainKind.Mountain || nb.Terrain == TerrainKind.RockOutcrop))
-                            {
-                                nb.SplineRoadCount++;
-                                grid.RefreshTileVisual(nb);
-                            }
-                        }
+                        tile.ElevationY = Mathf.Lerp(tile.ElevationY, Mathf.Max(0f, p.y), 0.72f);
+                        grid.SyncTileColliderElevation(tile);
                     }
-                }
-                else if (tile.Zone == ZoneType.EmptyGrass && (tile.HasWildForest || tile.Terrain == TerrainKind.Hill))
-                {
+
                     tile.HasWildForest = false;
                     grid.RefreshTileVisual(tile);
-                }
-            }
-
-            // Refresh 2-tile ring of Mountain/Hill/RockOutcrop anchors so oversized custom 3D landforms clear cleanly via HasRoadNear(2)
-            HashSet<Vector2Int> refreshedTerrain = new HashSet<Vector2Int>();
-            foreach (var coord in seg.CoveredTiles)
-            {
-                for (int dy = -2; dy <= 2; dy++)
-                {
-                    for (int dx = -2; dx <= 2; dx++)
-                    {
-                        Vector2Int nc = new Vector2Int(coord.x + dx, coord.y + dy);
-                        if (!refreshedTerrain.Add(nc)) continue;
-                        var nt = grid.GetTile(nc.x, nc.y);
-                        if (nt != null && (nt.Terrain == TerrainKind.Mountain || nt.Terrain == TerrainKind.Hill || nt.Terrain == TerrainKind.RockOutcrop))
-                            grid.RefreshTileVisual(nt);
-                    }
                 }
             }
 
@@ -939,6 +978,7 @@ namespace AgriSkyline3D.Roads
             if (grid == null) return;
 
             var oldCoords = new List<Vector2Int>(seg.CoveredTiles);
+            var oldSurface = new List<Vector2Int>(seg.SurfaceTiles);
             foreach (var coord in oldCoords)
             {
                 var tile = grid.GetTile(coord.x, coord.y);
@@ -947,7 +987,21 @@ namespace AgriSkyline3D.Roads
                 if (tile.SplineRoadCount == 0)
                     tile.SplineRoadCapacity = 0;
             }
+            foreach (var coord in oldSurface)
+            {
+                var tile = grid.GetTile(coord.x, coord.y);
+                if (tile == null) continue;
+                tile.SurfaceRoadCount = Mathf.Max(0, tile.SurfaceRoadCount - 1);
+                if (tile.SurfaceRoadCount == 0 && (tile.Terrain == TerrainKind.Mountain || tile.Terrain == TerrainKind.Hill || tile.Terrain == TerrainKind.RockOutcrop))
+                {
+                    tile.ElevationY = tile.OriginalElevationY;
+                    grid.SyncTileColliderElevation(tile);
+                    grid.RefreshTileVisual(tile);
+                }
+            }
             seg.CoveredTiles.Clear();
+            seg.SurfaceTiles.Clear();
+            seg.TunnelTiles.Clear();
 
             Vector2Int[] dirs = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
             HashSet<Vector2Int> refreshed = new HashSet<Vector2Int>();
@@ -967,6 +1021,7 @@ namespace AgriSkyline3D.Roads
             }
 
             WaterSewageManager.Instance?.MarkDirty();
+            SmoothTerrainMesh.Instance?.MarkDirty();
         }
 
         public List<SavedSplineRoadRecord> ExportSavedSegments()
@@ -1181,7 +1236,9 @@ namespace AgriSkyline3D.Roads
                 }
             }
 
-            // 4. Boulevard Trees on Tree Road variants
+            var visGrid = CityGridManager.Instance;
+
+            // 4. Boulevard Trees on Tree Road variants (open-air only)
             if (seg.Type == SplineRoadType.TwoLaneTree || seg.Type == SplineRoadType.FourLaneTree)
             {
                 int treeCount = Mathf.Max(2, Mathf.FloorToInt(seg.Length / 2.8f));
@@ -1191,6 +1248,7 @@ namespace AgriSkyline3D.Roads
                 {
                     float t = (i + 0.5f) / treeCount;
                     Vector3 p = seg.Eval(t);
+                    if (IsSampleInMountainTunnel(visGrid, p)) continue;
                     Vector3 side = Vector3.Cross(Vector3.up, seg.EvalTangent(t)).normalized;
                     foreach (float s in (seg.Type == SplineRoadType.FourLaneTree ? new[] { 0f } : new[] { -(w * 0.5f + 0.12f), w * 0.5f + 0.12f }))
                     {
@@ -1200,7 +1258,7 @@ namespace AgriSkyline3D.Roads
                 }
             }
 
-            // 5. Warm Emissive Night Streetlamps along non-tunnel spline curbs
+            // 5. Warm Emissive Night Streetlamps along open-air spline curbs
             if (!isTunnel)
             {
                 int lampCount = Mathf.Max(1, Mathf.FloorToInt(seg.Length / 4.5f));
@@ -1210,6 +1268,7 @@ namespace AgriSkyline3D.Roads
                 {
                     float t = (i + 0.5f) / lampCount;
                     Vector3 p = seg.Eval(t);
+                    if (IsSampleInMountainTunnel(visGrid, p)) continue;
                     Vector3 side = Vector3.Cross(Vector3.up, seg.EvalTangent(t)).normalized;
                     float sgn = (i % 2 == 0) ? 1f : -1f;
                     Vector3 lp = p + side * (sgn * (w * 0.5f + 0.14f));
@@ -1235,12 +1294,11 @@ namespace AgriSkyline3D.Roads
                 }
             }
 
-            // 6. Suspension Bridge Piers & Towers ONLY over Water or manual Overpass elevation;
-            //    Mountain Pass Roads (Đường Đèo Việt Nam: Hải Vân / Mã Pí Lèng / Pha Đin) get stone retaining wall + guardrails + red-white guide posts!
+            // 6. Mountain Pass Retaining Walls & Guardrails (open-air only), Bridge Piers (open-air over water/elevated),
+            //    and Concrete Mountain Tunnel Bore + Portals when boring beneath a mountain ridge!
             bool isMountainPass = !seg.IsBridge && CurveCrossesMountain(seg.NodeA.Position, seg.ControlPoint, seg.NodeB.Position);
             if (isMountainPass)
             {
-                // Spawn modular 3D Vietnamese mountain pass masonry walls & guardrails with red-white guide posts
                 int modCount = Mathf.Max(2, Mathf.CeilToInt(seg.Length / 3.2f));
                 float stepLen = seg.Length / modCount;
                 float zScale = (stepLen + 0.14f) / 4.0f;
@@ -1249,6 +1307,7 @@ namespace AgriSkyline3D.Roads
                 {
                     float tMid = (i + 0.5f) / modCount;
                     Vector3 midPos = seg.Eval(tMid);
+                    if (IsSampleInMountainTunnel(visGrid, midPos)) continue;
                     Vector3 tan = seg.EvalTangent(tMid);
                     Vector3 flatTan = new Vector3(tan.x, 0f, tan.z).normalized;
                     if (flatTan.sqrMagnitude < 0.001f) flatTan = Vector3.forward;
@@ -1256,12 +1315,10 @@ namespace AgriSkyline3D.Roads
                     Quaternion rot = Quaternion.LookRotation(flatTan);
                     float yaw = rot.eulerAngles.y;
 
-                    // Stepped masonry retaining wall directly beneath the road deck
                     var wall = CityAssetLoader.SpawnModel(null, "Models/Terrain/Pass_RetainingWall", root.transform, midPos + Vector3.down * 0.04f, yaw);
                     if (wall != null)
                         wall.transform.localScale = new Vector3(Mathf.Max(0.95f, (w + 0.35f) / 1.15f), 0.92f, zScale);
 
-                    // Galvanized guardrail + red-white Vietnamese guide posts on BOTH shoulders (mirrored outward)
                     foreach (float sgn in new[] { -1f, 1f })
                     {
                         Vector3 railPos = midPos + side * (sgn * (w * 0.5f + 0.12f));
@@ -1282,7 +1339,13 @@ namespace AgriSkyline3D.Roads
                 {
                     float t = i / (float)piers;
                     Vector3 top = seg.Eval(t);
-                    float h = Mathf.Max(0.8f, top.y + 0.5f);
+                    if (IsSampleInMountainTunnel(visGrid, top)) continue;
+                    var pTile = visGrid != null ? SampleTileAtWorld(visGrid, top) : null;
+                    bool overWater = pTile != null && pTile.IsWaterRiver;
+                    float clearance = top.y - SampleSmoothGroundY(visGrid, top.x, top.z);
+                    if (!overWater && clearance < 0.85f) continue;
+
+                    float h = Mathf.Max(0.8f, overWater ? top.y + 0.5f : clearance + 0.35f);
 
                     var pier = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     pier.transform.SetParent(root.transform);
@@ -1292,7 +1355,6 @@ namespace AgriSkyline3D.Roads
                     Destroy(pier.GetComponent<Collider>());
                     pier.GetComponent<Renderer>().sharedMaterial = pierMat;
 
-                    // Suspension tower arch on main mid-span piers!
                     if (seg.Length >= 8f && (i == 1 || i == piers - 1))
                     {
                         Vector3 side = Vector3.Cross(Vector3.up, seg.EvalTangent(t)).normalized;
@@ -1308,6 +1370,210 @@ namespace AgriSkyline3D.Roads
                     }
                 }
             }
+
+            // 7. Automatic Mountain Tunnel Bore & Concrete Wing-Wall Portals ("Hầm Xuyên Núi")
+            if (CurveHasMountainTunnel(seg.NodeA.Position, seg.ControlPoint, seg.NodeB.Position))
+            {
+                int probeSteps = Mathf.Clamp(Mathf.CeilToInt(seg.Length * 2.2f), 18, 64);
+                bool[] inTun = new bool[probeSteps + 1];
+                Vector3[] pts = new Vector3[probeSteps + 1];
+                for (int i = 0; i <= probeSteps; i++)
+                {
+                    float t = i / (float)probeSteps;
+                    pts[i] = seg.Eval(t);
+                    inTun[i] = IsSampleInMountainTunnel(visGrid, pts[i]);
+                }
+
+                Material boreWallMat = CityAssetLoader.GetPaletteMaterial("TunnelConcreteDark", new Color(0.22f, 0.24f, 0.27f), 0.22f);
+                Material stripGlowMat = CityAssetLoader.GetPaletteMaterial("TunnelCeilingGlow", new Color(1.0f, 0.88f, 0.62f), 0.8f, 0f, emissive: true);
+
+                Vector3 lastPortalPos = new Vector3(-9999f, -9999f, -9999f);
+                for (int i = 1; i <= probeSteps; i++)
+                {
+                    if (inTun[i] && inTun[i - 1])
+                    {
+                        Vector3 a = pts[i - 1];
+                        Vector3 b = pts[i];
+                        Vector3 mid = (a + b) * 0.5f;
+                        Vector3 dir = b - a;
+                        float segLen = dir.magnitude;
+                        if (segLen < 0.05f) continue;
+                        Quaternion rot = Quaternion.LookRotation(dir.normalized);
+                        Vector3 side = Vector3.Cross(Vector3.up, dir.normalized).normalized;
+
+                        // Interior concrete tunnel sidewalls & ceiling slab
+                        foreach (float sgn in new[] { -1f, 1f })
+                        {
+                            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                            wall.name = "TunnelWall";
+                            wall.transform.SetParent(root.transform);
+                            wall.transform.position = mid + side * (sgn * (w * 0.5f + 0.16f)) + Vector3.up * 0.85f;
+                            wall.transform.rotation = rot;
+                            wall.transform.localScale = new Vector3(0.24f, 1.85f, segLen + 0.12f);
+                            Destroy(wall.GetComponent<Collider>());
+                            wall.GetComponent<Renderer>().sharedMaterial = boreWallMat;
+                        }
+                        var roof = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        roof.name = "TunnelRoof";
+                        roof.transform.SetParent(root.transform);
+                        roof.transform.position = mid + Vector3.up * 1.72f;
+                        roof.transform.rotation = rot;
+                        roof.transform.localScale = new Vector3(w + 0.62f, 0.24f, segLen + 0.14f);
+                        Destroy(roof.GetComponent<Collider>());
+                        roof.GetComponent<Renderer>().sharedMaterial = boreWallMat;
+
+                        if (i % 3 == 0)
+                        {
+                            var strip = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                            strip.name = "TunnelStripLight";
+                            strip.transform.SetParent(root.transform);
+                            strip.transform.position = mid + Vector3.up * 1.56f;
+                            strip.transform.rotation = rot;
+                            strip.transform.localScale = new Vector3(0.18f, 0.06f, Mathf.Min(0.8f, segLen));
+                            Destroy(strip.GetComponent<Collider>());
+                            strip.GetComponent<Renderer>().sharedMaterial = stripGlowMat;
+                        }
+                    }
+
+                    // Entry portal (outside -> inside)
+                    if (!inTun[i - 1] && inTun[i])
+                    {
+                        Vector3 portalPos = Vector3.Lerp(pts[i - 1], pts[i], 0.5f);
+                        if (Vector3.Distance(portalPos, lastPortalPos) >= 2.2f)
+                        {
+                            Vector3 outDir = pts[i - 1] - pts[i];
+                            SpawnTunnelPortal(root.transform, portalPos, outDir, w);
+                            lastPortalPos = portalPos;
+                        }
+                    }
+                    // Exit portal (inside -> outside)
+                    else if (inTun[i - 1] && !inTun[i])
+                    {
+                        Vector3 portalPos = Vector3.Lerp(pts[i - 1], pts[i], 0.5f);
+                        if (Vector3.Distance(portalPos, lastPortalPos) >= 2.2f)
+                        {
+                            Vector3 outDir = pts[i] - pts[i - 1];
+                            SpawnTunnelPortal(root.transform, portalPos, outDir, w);
+                            lastPortalPos = portalPos;
+                        }
+                    }
+                }
+            }
+        }
+
+        private void SpawnTunnelPortal(Transform parent, Vector3 portalPos, Vector3 outwardDir, float roadWidth)
+        {
+            Vector3 flatOut = new Vector3(outwardDir.x, 0f, outwardDir.z);
+            if (flatOut.sqrMagnitude < 0.0001f) flatOut = Vector3.forward;
+            flatOut.Normalize();
+
+            var portalRoot = new GameObject("MountainTunnelPortal");
+            portalRoot.transform.SetParent(parent, false);
+            portalRoot.transform.position = portalPos;
+            portalRoot.transform.rotation = Quaternion.LookRotation(flatOut);
+
+            Material concreteMat = CityAssetLoader.GetPaletteMaterial("TunnelPortalConcrete", new Color(0.62f, 0.64f, 0.66f), 0.25f);
+            Material recessMat = CityAssetLoader.GetPaletteMaterial("TunnelMouthVoid", new Color(0.04f, 0.05f, 0.07f), 0.05f);
+            Material stripeMat = CityAssetLoader.GetPaletteMaterial("TunnelHazardYellow", new Color(0.96f, 0.78f, 0.16f), 0.4f, 0f, emissive: true);
+            Material lampMat = CityAssetLoader.GetPaletteMaterial("StreetLampGlow", new Color(1.0f, 0.86f, 0.56f), 0.75f, 0f, emissive: true);
+
+            float openingW = roadWidth + 0.36f;
+            float headW = roadWidth + 1.6f;
+
+            // Left & right retaining wing-wall pillars anchored into the mountain slope
+            foreach (float sgn in new[] { -1f, 1f })
+            {
+                var pillar = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                pillar.transform.SetParent(portalRoot.transform, false);
+                pillar.transform.localPosition = new Vector3(sgn * (openingW * 0.5f + 0.31f), 1.15f, 0f);
+                pillar.transform.localScale = new Vector3(0.64f, 2.5f, 0.68f);
+                Destroy(pillar.GetComponent<Collider>());
+                pillar.GetComponent<Renderer>().sharedMaterial = concreteMat;
+            }
+
+            // Concrete top lintel & cornice beam spanning the full portal headwall
+            var lintel = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            lintel.transform.SetParent(portalRoot.transform, false);
+            lintel.transform.localPosition = new Vector3(0f, 2.08f, 0f);
+            lintel.transform.localScale = new Vector3(headW, 0.68f, 0.68f);
+            Destroy(lintel.GetComponent<Collider>());
+            lintel.GetComponent<Renderer>().sharedMaterial = concreteMat;
+
+            var cornice = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cornice.transform.SetParent(portalRoot.transform, false);
+            cornice.transform.localPosition = new Vector3(0f, 2.48f, 0.08f);
+            cornice.transform.localScale = new Vector3(headW + 0.24f, 0.18f, 0.82f);
+            Destroy(cornice.GetComponent<Collider>());
+            cornice.GetComponent<Renderer>().sharedMaterial = concreteMat;
+
+            // Safety warning stripe beam above the cave opening
+            var stripe = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            stripe.transform.SetParent(portalRoot.transform, false);
+            stripe.transform.localPosition = new Vector3(0f, 1.82f, 0.36f);
+            stripe.transform.localScale = new Vector3(openingW + 0.18f, 0.14f, 0.08f);
+            Destroy(stripe.GetComponent<Collider>());
+            stripe.GetComponent<Renderer>().sharedMaterial = stripeMat;
+
+            // Deep dark tunnel mouth backing frame (recessed slightly inward)
+            var recess = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            recess.transform.SetParent(portalRoot.transform, false);
+            recess.transform.localPosition = new Vector3(0f, 0.96f, -0.36f);
+            recess.transform.localScale = new Vector3(openingW, 1.78f, 0.24f);
+            Destroy(recess.GetComponent<Collider>());
+            recess.GetComponent<Renderer>().sharedMaterial = recessMat;
+
+            // Two warm glowing portal entrance lamps beneath the lintel
+            foreach (float sgn in new[] { -1f, 1f })
+            {
+                var lamp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                lamp.transform.SetParent(portalRoot.transform, false);
+                lamp.transform.localPosition = new Vector3(sgn * (openingW * 0.36f), 1.66f, 0.28f);
+                lamp.transform.localScale = Vector3.one * 0.16f;
+                Destroy(lamp.GetComponent<Collider>());
+                lamp.GetComponent<Renderer>().sharedMaterial = lampMat;
+            }
+        }
+
+        private Mesh BuildSurfaceTraceRibbonMesh(CityGridManager grid, Vector3 a, Vector3 ctrl, Vector3 b, float width, float yOff, int steps)
+        {
+            Vector3[] verts = new Vector3[(steps + 1) * 2];
+            int[] tris = new int[steps * 6];
+            float hw = width * 0.5f;
+
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = i / (float)steps;
+                float u = 1f - t;
+                Vector3 p = u * u * a + 2f * u * t * ctrl + t * t * b;
+                Vector3 tan = 2f * u * (ctrl - a) + 2f * t * (b - ctrl);
+                if (tan.sqrMagnitude < 0.0001f) tan = (b - a);
+                tan.y = 0f;
+                Vector3 right = Vector3.Cross(Vector3.up, tan.normalized).normalized;
+
+                Vector3 pl = p - right * hw;
+                Vector3 pr = p + right * hw;
+                pl.y = SmoothTerrainMesh.SampleOriginalWorldHeight(grid, pl.x, pl.z) + yOff;
+                pr.y = SmoothTerrainMesh.SampleOriginalWorldHeight(grid, pr.x, pr.z) + yOff;
+
+                verts[i * 2] = pl;
+                verts[i * 2 + 1] = pr;
+
+                if (i < steps)
+                {
+                    int vi = i * 2;
+                    int ti = i * 6;
+                    tris[ti] = vi;
+                    tris[ti + 1] = vi + 2;
+                    tris[ti + 2] = vi + 1;
+                    tris[ti + 3] = vi + 1;
+                    tris[ti + 4] = vi + 2;
+                    tris[ti + 5] = vi + 3;
+                }
+            }
+
+            Mesh m = new Mesh { vertices = verts, triangles = tris };
+            m.RecalculateNormals();
+            return m;
         }
 
         private void SpawnMiniTree(Transform parent, Vector3 pos, Material trunkMat, Material leafMat)
@@ -1760,22 +2026,7 @@ namespace AgriSkyline3D.Roads
 
         private static float SampleSmoothGroundY(CityGridManager grid, float wx, float wz)
         {
-            if (grid == null) return 0f;
-            float gx = wx / grid.TileSize;
-            float gz = wz / grid.TileSize;
-            int x0 = Mathf.Clamp(Mathf.FloorToInt(gx), 0, grid.Width - 1);
-            int z0 = Mathf.Clamp(Mathf.FloorToInt(gz), 0, grid.Height - 1);
-            int x1 = Mathf.Clamp(x0 + 1, 0, grid.Width - 1);
-            int z1 = Mathf.Clamp(z0 + 1, 0, grid.Height - 1);
-            float tx = Mathf.Clamp01(gx - x0);
-            float tz = Mathf.Clamp01(gz - z0);
-
-            float h00 = (grid.GetTile(x0, z0)?.IsWaterRiver == true) ? 0f : Mathf.Max(0f, grid.GetTile(x0, z0)?.ElevationY ?? 0f);
-            float h10 = (grid.GetTile(x1, z0)?.IsWaterRiver == true) ? 0f : Mathf.Max(0f, grid.GetTile(x1, z0)?.ElevationY ?? 0f);
-            float h01 = (grid.GetTile(x0, z1)?.IsWaterRiver == true) ? 0f : Mathf.Max(0f, grid.GetTile(x0, z1)?.ElevationY ?? 0f);
-            float h11 = (grid.GetTile(x1, z1)?.IsWaterRiver == true) ? 0f : Mathf.Max(0f, grid.GetTile(x1, z1)?.ElevationY ?? 0f);
-
-            return Mathf.Lerp(Mathf.Lerp(h00, h10, tx), Mathf.Lerp(h01, h11, tx), tz);
+            return SmoothTerrainMesh.SampleWorldHeight(grid, wx, wz);
         }
 
         private bool TryGetCursorWorldPoint(out Vector3 pt, out RoadNode snappedNode, out bool snappedToGrid,
@@ -1818,8 +2069,14 @@ namespace AgriSkyline3D.Roads
             var grid = CityGridManager.Instance;
 
             bool gotPoint = false;
-            // Hit actual 3D CityTile colliders first so pointing on high mountain slopes never jumps behind the peak!
-            if (Physics.Raycast(ray, out RaycastHit hit, 420f))
+            // Analytic raymarch against sculpted SmoothTerrainMesh first (never adds a MeshCollider that blocks tile clicks!)
+            if (grid != null && SmoothTerrainMesh.RaycastSurface(grid, ray, out Vector3 terrainHit))
+            {
+                pt = terrainHit;
+                gotPoint = true;
+            }
+            // Fallback to actual 3D CityTile colliders
+            if (!gotPoint && Physics.Raycast(ray, out RaycastHit hit, 420f))
             {
                 var hitTile = hit.collider.GetComponentInParent<CityTile>();
                 if (hitTile != null)

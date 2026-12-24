@@ -156,6 +156,7 @@ namespace AgriSkyline3D.Map
         public TerrainKind Terrain = TerrainKind.Plain;
         public BiomeKind Biome = BiomeKind.TemperateValley;
         public float ElevationY = 0f;
+        public float OriginalElevationY = 0f;
         public ZoneType Zone = ZoneType.EmptyGrass;
         public LandUseType LandUse = LandUseType.Unzoned;
         public LandOwner Owner = LandOwner.PublicCity;
@@ -200,6 +201,7 @@ namespace AgriSkyline3D.Map
         // Free-form Spline Road Overlap State
         public int SplineRoadCount = 0;
         public int SplineRoadCapacity = 0;
+        public int SurfaceRoadCount = 0;
 
         // Advanced Traffic (TM:PE)
         public bool HasTrafficLight = false;
@@ -520,7 +522,7 @@ namespace AgriSkyline3D.Map
                             var nb = GetTile(x + oxs[k], y + oys[k]);
                             if (nb != null && !nb.IsWaterRiver) { sum += nb.ElevationY; cnt++; }
                         }
-                        blurBuf[x, y] = cnt > 0 ? Mathf.Lerp(cur.ElevationY, sum / cnt, 0.52f) : cur.ElevationY;
+                        blurBuf[x, y] = cnt > 0 ? Mathf.Lerp(cur.ElevationY, sum / cnt, 0.34f) : cur.ElevationY;
                     }
                 }
                 for (int y = 0; y < Height; y++)
@@ -534,6 +536,15 @@ namespace AgriSkyline3D.Map
                         cur.transform.position = new Vector3(x * TileSize, cur.ElevationY - bh * 0.5f, y * TileSize);
                         cur.transform.localScale = new Vector3(TileSize, bh, TileSize);
                     }
+                }
+            }
+            for (int y = 0; y < Height; y++)
+            {
+                for (int x = 0; x < Width; x++)
+                {
+                    var cur = _tiles[x, y];
+                    if (cur == null) continue;
+                    cur.OriginalElevationY = cur.IsWaterRiver ? -0.26f : cur.ElevationY;
                 }
             }
 
@@ -568,6 +579,7 @@ namespace AgriSkyline3D.Map
                 if (hw == null) continue;
                 hw.Terrain = TerrainKind.Plain;
                 hw.ElevationY = 0f;
+                hw.OriginalElevationY = 0f;
                 hw.HasWildForest = false;
                 hw.Zone = ZoneType.HighwayRoad;
                 hw.Owner = LandOwner.PublicCity;
@@ -578,6 +590,7 @@ namespace AgriSkyline3D.Map
                 if (acc == null) continue;
                 acc.Terrain = TerrainKind.Plain;
                 acc.ElevationY = 0f;
+                acc.OriginalElevationY = 0f;
                 acc.HasWildForest = false;
                 acc.Zone = x == 34 + sx ? ZoneType.Roundabout : ZoneType.AvenueRoad;
                 acc.Owner = LandOwner.PublicCity;
@@ -683,19 +696,22 @@ namespace AgriSkyline3D.Map
             bool nearStarter = (x >= 18 + sx && x <= 36 + sx && y >= 21 + sy && y <= 35 + sy);
             if (!nearStarter && riverDist > 2.4f && terrainFade > 0.05f)
             {
-                // Broad, smooth highland mountains (Đà Lạt / Tam Đảo / Hải Vân style — gentle climbable slopes!)
-                float mMacro = Mathf.PerlinNoise(x * 0.075f + ox, y * 0.075f + oy);
-                float mMid = Mathf.PerlinNoise(x * 0.16f + ox + 19.4f, y * 0.16f + oy + 7.2f);
-                float ridge = mMacro * 0.78f + mMid * 0.22f;
+                // Continuous ridged multifractal mountain ranges sculpted directly in the 3D terrain mesh
+                float rA = 1f - Mathf.Abs(2f * Mathf.PerlinNoise(x * 0.068f + ox, y * 0.068f + oy) - 1f);
+                float rB = 1f - Mathf.Abs(2f * Mathf.PerlinNoise(x * 0.145f + ox + 19.4f, y * 0.145f + oy + 7.2f) - 1f);
+                float ridge = Mathf.Pow(rA, 1.35f) * 0.68f + Mathf.Pow(rB, 1.25f) * 0.32f;
+                float macro = Mathf.PerlinNoise(x * 0.055f + ox + 5.1f, y * 0.055f + oy + 11.7f);
+                float mScore = ridge * 0.68f + macro * 0.32f;
 
                 float edgeBias = Mathf.Clamp01((11.0f - distEdge) / 11.0f) * 0.28f;
                 float scenicNorth = Mathf.Clamp01((y - (37 + sy)) / 12f) * 0.12f;
-                if (ridge + edgeBias + scenicNorth > 0.62f)
+                if (mScore + edgeBias + scenicNorth > 0.60f)
                 {
-                    float mtnBase = PrimaryBiome == BiomeKind.HighlandPlateau ? 1.25f : 0.85f;
-                    float tMtn = Mathf.Clamp01((ridge + edgeBias + scenicNorth - 0.62f) / 0.42f);
-                    elevY = Mathf.Lerp(mtnBase, mtnBase + 4.3f, Mathf.SmoothStep(0f, 1f, tMtn)) * terrainFade;
-                    if (terrainFade > 0.35f && elevY >= 1.15f)
+                    float mtnMin = PrimaryBiome == BiomeKind.HighlandPlateau ? 2.2f : 1.6f;
+                    float mtnMax = PrimaryBiome == BiomeKind.HighlandPlateau ? 11.8f : 9.6f;
+                    float tMtn = Mathf.Clamp01((mScore + edgeBias + scenicNorth - 0.60f) / 0.42f);
+                    elevY = Mathf.Lerp(mtnMin, mtnMax, Mathf.SmoothStep(0f, 1f, tMtn)) * terrainFade;
+                    if (terrainFade > 0.32f && elevY >= 2.1f)
                         return TerrainKind.Mountain;
                     forest = Mathf.PerlinNoise(x * 0.34f + ox, y * 0.34f + oy) > 0.44f;
                     return TerrainKind.Hill;
@@ -712,9 +728,9 @@ namespace AgriSkyline3D.Map
             {
                 float tHill = Mathf.Clamp01((hillNoise - hillThresh) / (1f - hillThresh));
                 if (isHighland)
-                    elevY = Mathf.Lerp(0.55f, 2.30f, Mathf.SmoothStep(0f, 1f, tHill)) * terrainFade;
+                    elevY = Mathf.Lerp(1.3f, 4.4f, Mathf.SmoothStep(0f, 1f, tHill)) * terrainFade;
                 else
-                    elevY = Mathf.Lerp(0.35f, 1.75f, Mathf.SmoothStep(0f, 1f, tHill)) * terrainFade;
+                    elevY = Mathf.Lerp(1.0f, 3.6f, Mathf.SmoothStep(0f, 1f, tHill)) * terrainFade;
 
                 if (hillNoise > 0.84f && terrainFade > 0.3f) return TerrainKind.RockOutcrop;
                 forest = Mathf.PerlinNoise(x * 0.34f + ox, y * 0.34f + oy) > 0.46f;
@@ -2150,6 +2166,14 @@ namespace AgriSkyline3D.Map
             PowerGridManager.Instance?.MarkDirty();
         }
 
+        public void SyncTileColliderElevation(CityTile tile)
+        {
+            if (tile == null || tile.IsWaterRiver) return;
+            float bh = 0.45f + Mathf.Max(0f, tile.ElevationY);
+            tile.transform.position = new Vector3(tile.GridPos.x * TileSize, tile.ElevationY - bh * 0.5f, tile.GridPos.y * TileSize);
+            tile.transform.localScale = new Vector3(TileSize, bh, TileSize);
+        }
+
         public void RefreshTileVisual(CityTile tile)
         {
             if (tile.BuildingVisual != null) Destroy(tile.BuildingVisual);
@@ -2232,26 +2256,13 @@ namespace AgriSkyline3D.Map
                 return;
             }
 
-            // Natural Mountains: let the smooth sculpted 3D terrain mesh form the mountain, decorated with
-            // cohesive SimpleNaturePack/SimplePoly organic boulders & pine groves (no blocky cliff slabs!)
+            // Natural Mountains: continuous sculpted 3D terrain mesh forms the mountains permanently —
+            // decorate with cohesive forest trees & natural boulders seated on the true terrain height!
+            // Only clear vegetation directly under a SURFACE road (tunnels leave the mountain & forest intact).
             if (tile.Terrain == TerrainKind.Mountain)
             {
-                if (tile.SplineRoadCount > 0)
+                if (tile.SurfaceRoadCount > 0)
                     return;
-
-                bool HasRoadNear(int radius)
-                {
-                    for (int dy = -radius; dy <= radius; dy++)
-                    {
-                        for (int dx = -radius; dx <= radius; dx++)
-                        {
-                            var nb = GetTile(tile.GridPos.x + dx, tile.GridPos.y + dy);
-                            if (nb != null && (nb.IsRoad || nb.SplineRoadCount > 0))
-                                return true;
-                        }
-                    }
-                    return false;
-                }
 
                 float h1 = Hash01(tile.GridPos.x, tile.GridPos.y, _mapSeed + 11);
                 float h2 = Hash01(tile.GridPos.x, tile.GridPos.y, _mapSeed + 23);
@@ -2259,62 +2270,43 @@ namespace AgriSkyline3D.Map
                 float h4 = Hash01(tile.GridPos.x, tile.GridPos.y, _mapSeed + 59);
                 float h5 = Hash01(tile.GridPos.x, tile.GridPos.y, _mapSeed + 71);
 
-                string[] mtnModels = { "Models/Terrain/Mountain_Peak_01", "Models/Terrain/Mountain_Peak_02", "Models/Terrain/Mountain_Peak_03", "Models/Terrain/Mountain_Peak_04" };
                 string[] rockModels = { "Models/Terrain/Rock_Natural_01", "Models/Terrain/Rock_Natural_02", "Models/Terrain/Rock_Natural_03" };
+                float surfY = SmoothTerrainMesh.SampleWorldHeight(this, worldPos.x, worldPos.z);
+                Vector3 surfPos = new Vector3(worldPos.x, surfY, worldPos.z);
 
                 var group = new GameObject($"MountainGroup_{tile.GridPos.x}_{tile.GridPos.y}");
                 group.transform.SetParent(transform, false);
-                group.transform.position = worldPos;
+                group.transform.position = surfPos;
 
-                bool isAnchor = (Mathf.Abs(tile.GridPos.x) % 3 == 0 && Mathf.Abs(tile.GridPos.y) % 3 == 0);
-                if (isAnchor && !HasRoadNear(2))
+                // Slightly denser forest on lower/mid slopes, sparser on highest ridges
+                float treeProb = surfY > 7.5f ? 0.34f : 0.62f;
+                if (h1 < treeProb)
                 {
-                    float minFootY = worldPos.y;
-                    for (int dy = -2; dy <= 2; dy++)
+                    int treeCount = (h2 > 0.45f && surfY <= 7.5f) ? 2 : 1;
+                    for (int i = 0; i < treeCount; i++)
                     {
-                        for (int dx = -2; dx <= 2; dx++)
+                        float tx = (i == 0 ? (h3 - 0.5f) : (h4 - 0.5f)) * 1.05f;
+                        float tz = (i == 0 ? (h5 - 0.5f) : (h1 - 0.5f)) * 1.05f;
+                        float ty = SmoothTerrainMesh.SampleWorldHeight(this, worldPos.x + tx, worldPos.z + tz);
+                        var tr = CityAssetLoader.SpawnModel(cat?.ForestTrees, "Models/nature_trees", group.transform, new Vector3(worldPos.x + tx, ty - 0.08f, worldPos.z + tz), (h2 + i * 0.37f) * 360f);
+                        if (tr != null)
                         {
-                            var nb = GetTile(tile.GridPos.x + dx, tile.GridPos.y + dy);
-                            if (nb != null && !nb.IsWaterRiver && nb.ElevationY < minFootY)
-                                minFootY = nb.ElevationY;
+                            float ts = Mathf.Lerp(0.80f, 1.18f, i == 0 ? h4 : h5);
+                            tr.transform.localScale = new Vector3(tr.transform.localScale.x * ts, tr.transform.localScale.y * ts * Mathf.Lerp(0.9f, 1.2f, h1), tr.transform.localScale.z * ts);
                         }
-                    }
-                    Vector3 spawnPos = new Vector3(worldPos.x, Mathf.Min(worldPos.y - 0.55f, minFootY - 0.15f), worldPos.z);
-                    string mtnPath = mtnModels[Mathf.FloorToInt(h1 * mtnModels.Length) % mtnModels.Length];
-                    var mtn = CityAssetLoader.SpawnModel(null, mtnPath, group.transform, spawnPos, h2 * 360f);
-                    if (mtn != null)
-                    {
-                        float sXZ = Mathf.Lerp(0.42f, 0.64f, h3);
-                        float sY = Mathf.Lerp(0.58f, 0.88f, h4);
-                        mtn.transform.localScale = new Vector3(sXZ, sY, sXZ);
                     }
                 }
-                else
+                if (h3 > 0.58f)
                 {
-                    if (h1 < 0.58f)
+                    float rx = (h2 - 0.5f) * 0.6f;
+                    float rz = (h5 - 0.5f) * 0.6f;
+                    float ry = SmoothTerrainMesh.SampleWorldHeight(this, worldPos.x + rx, worldPos.z + rz);
+                    string rockPath = rockModels[Mathf.FloorToInt(h4 * rockModels.Length) % rockModels.Length];
+                    var rock = CityAssetLoader.SpawnModel(null, rockPath, group.transform, new Vector3(worldPos.x + rx, ry - 0.14f, worldPos.z + rz), h4 * 360f);
+                    if (rock != null)
                     {
-                        int treeCount = h2 > 0.45f ? 2 : 1;
-                        for (int i = 0; i < treeCount; i++)
-                        {
-                            float tx = (i == 0 ? (h3 - 0.5f) : (h4 - 0.5f)) * 1.05f;
-                            float tz = (i == 0 ? (h5 - 0.5f) : (h1 - 0.5f)) * 1.05f;
-                            var tr = CityAssetLoader.SpawnModel(cat?.ForestTrees, "Models/nature_trees", group.transform, worldPos + new Vector3(tx, -0.10f, tz), (h2 + i * 0.37f) * 360f);
-                            if (tr != null)
-                            {
-                                float ts = Mathf.Lerp(0.80f, 1.18f, i == 0 ? h4 : h5);
-                                tr.transform.localScale = new Vector3(tr.transform.localScale.x * ts, tr.transform.localScale.y * ts * Mathf.Lerp(0.9f, 1.2f, h1), tr.transform.localScale.z * ts);
-                            }
-                        }
-                    }
-                    if (h3 > 0.55f)
-                    {
-                        string rockPath = rockModels[Mathf.FloorToInt(h4 * rockModels.Length) % rockModels.Length];
-                        var rock = CityAssetLoader.SpawnModel(null, rockPath, group.transform, worldPos + new Vector3((h2 - 0.5f) * 0.6f, -0.18f, (h5 - 0.5f) * 0.6f), h4 * 360f);
-                        if (rock != null)
-                        {
-                            float rs = Mathf.Lerp(0.45f, 0.75f, h2);
-                            rock.transform.localScale = new Vector3(rs, rs * Mathf.Lerp(0.75f, 1.1f, h5), rs);
-                        }
+                        float rs = Mathf.Lerp(0.35f, 0.62f, h2);
+                        rock.transform.localScale = new Vector3(rs, rs * Mathf.Lerp(0.75f, 1.1f, h5), rs);
                     }
                 }
 
@@ -2327,63 +2319,27 @@ namespace AgriSkyline3D.Map
                 return;
             }
 
-            // Green grassy hills (Đồi cỏ xanh): custom 3D Hill_Green_01..03 anchors, groves & Rock_Natural_01..03
-            if (tile.Terrain == TerrainKind.Hill && tile.Zone == ZoneType.EmptyGrass && !tile.IsRoad && tile.SplineRoadCount == 0)
+            // Green grassy hills (Đồi cỏ xanh): sculpted directly in SmoothTerrainMesh, decorated with groves & natural rocks
+            if (tile.Terrain == TerrainKind.Hill && tile.Zone == ZoneType.EmptyGrass && !tile.IsRoad && tile.SurfaceRoadCount == 0)
             {
                 float h1 = Hash01(tile.GridPos.x, tile.GridPos.y, _mapSeed + 211);
                 float h2 = Hash01(tile.GridPos.x, tile.GridPos.y, _mapSeed + 227);
                 float h3 = Hash01(tile.GridPos.x, tile.GridPos.y, _mapSeed + 241);
-
-                bool isAnchor = (Mathf.Abs(tile.GridPos.x) % 3 == 0 && Mathf.Abs(tile.GridPos.y) % 3 == 0);
-                bool roadNear = false;
-                if (isAnchor)
-                {
-                    for (int dy = -2; dy <= 2 && !roadNear; dy++)
-                    {
-                        for (int dx = -2; dx <= 2; dx++)
-                        {
-                            var nb = GetTile(tile.GridPos.x + dx, tile.GridPos.y + dy);
-                            if (nb != null && (nb.IsRoad || nb.SplineRoadCount > 0)) { roadNear = true; break; }
-                        }
-                    }
-                }
-
-                if (isAnchor && !roadNear)
-                {
-                    float minFootY = worldPos.y;
-                    for (int dy = -2; dy <= 2; dy++)
-                    {
-                        for (int dx = -2; dx <= 2; dx++)
-                        {
-                            var nb = GetTile(tile.GridPos.x + dx, tile.GridPos.y + dy);
-                            if (nb != null && !nb.IsWaterRiver && nb.ElevationY < minFootY)
-                                minFootY = nb.ElevationY;
-                        }
-                    }
-                    Vector3 spawnPos = new Vector3(worldPos.x, Mathf.Min(worldPos.y - 0.35f, minFootY - 0.12f), worldPos.z);
-                    string[] hillModels = { "Models/Terrain/Hill_Green_01", "Models/Terrain/Hill_Green_02", "Models/Terrain/Hill_Green_03" };
-                    string hillPath = hillModels[Mathf.FloorToInt(h1 * hillModels.Length) % hillModels.Length];
-                    var hill = CityAssetLoader.SpawnModel(null, hillPath, transform, spawnPos, h2 * 360f);
-                    if (hill != null)
-                    {
-                        float hs = Mathf.Lerp(0.38f, 0.54f, h3);
-                        hill.transform.localScale = new Vector3(hs, hs * Mathf.Lerp(0.92f, 1.20f, h1), hs);
-                    }
-                    tile.BuildingVisual = hill;
-                    return;
-                }
+                float surfY = SmoothTerrainMesh.SampleWorldHeight(this, worldPos.x, worldPos.z);
+                Vector3 surfPos = new Vector3(worldPos.x, surfY, worldPos.z);
 
                 if (tile.HasWildForest || h1 < 0.42f)
                 {
                     var grove = new GameObject($"HillGrove_{tile.GridPos.x}_{tile.GridPos.y}");
                     grove.transform.SetParent(transform, false);
-                    grove.transform.position = worldPos;
+                    grove.transform.position = surfPos;
                     int count = tile.HasWildForest ? 2 : 1;
                     for (int i = 0; i < count; i++)
                     {
                         float ox = i == 0 ? (h2 - 0.5f) * 0.55f : (h3 - 0.5f) * 0.95f;
                         float oz = i == 0 ? (h3 - 0.5f) * 0.55f : (h1 - 0.5f) * 0.95f;
-                        var tr = CityAssetLoader.SpawnModel(cat?.ForestTrees, "Models/nature_trees", grove.transform, worldPos + new Vector3(ox, -0.04f, oz), (h2 + i * 0.41f) * 360f);
+                        float ty = SmoothTerrainMesh.SampleWorldHeight(this, worldPos.x + ox, worldPos.z + oz);
+                        var tr = CityAssetLoader.SpawnModel(cat?.ForestTrees, "Models/nature_trees", grove.transform, new Vector3(worldPos.x + ox, ty - 0.04f, worldPos.z + oz), (h2 + i * 0.41f) * 360f);
                         if (tr != null)
                         {
                             float ts = Mathf.Lerp(0.85f, 1.28f, i == 0 ? h1 : h2);
@@ -2395,9 +2351,12 @@ namespace AgriSkyline3D.Map
                 }
                 if (h1 > 0.78f)
                 {
+                    float rx = (h2 - 0.5f) * 0.4f;
+                    float rz = (h3 - 0.5f) * 0.4f;
+                    float ry = SmoothTerrainMesh.SampleWorldHeight(this, worldPos.x + rx, worldPos.z + rz);
                     string[] rockModels = { "Models/Terrain/Rock_Natural_01", "Models/Terrain/Rock_Natural_02", "Models/Terrain/Rock_Natural_03" };
                     string rockPath = rockModels[Mathf.FloorToInt(h2 * rockModels.Length) % rockModels.Length];
-                    var rock = CityAssetLoader.SpawnModel(null, rockPath, transform, worldPos + new Vector3((h2 - 0.5f) * 0.4f, -0.10f, (h3 - 0.5f) * 0.4f), h2 * 360f);
+                    var rock = CityAssetLoader.SpawnModel(null, rockPath, transform, new Vector3(worldPos.x + rx, ry - 0.10f, worldPos.z + rz), h2 * 360f);
                     if (rock != null)
                     {
                         float sc = Mathf.Lerp(0.32f, 0.52f, h3);
@@ -2411,19 +2370,21 @@ namespace AgriSkyline3D.Map
             }
             if (tile.Terrain == TerrainKind.RockOutcrop)
             {
-                if (tile.SplineRoadCount > 0)
+                if (tile.SurfaceRoadCount > 0)
                     return;
 
                 float h1 = Hash01(tile.GridPos.x, tile.GridPos.y, _mapSeed + 101);
                 float h2 = Hash01(tile.GridPos.x, tile.GridPos.y, _mapSeed + 131);
                 float h3 = Hash01(tile.GridPos.x, tile.GridPos.y, _mapSeed + 157);
                 float yaw = h1 * 360f;
-                Vector3 jitter = new Vector3((h2 - 0.5f) * 0.36f, -0.12f, (h3 - 0.5f) * 0.36f);
+                float rx = (h2 - 0.5f) * 0.36f;
+                float rz = (h3 - 0.5f) * 0.36f;
+                float ry = SmoothTerrainMesh.SampleWorldHeight(this, worldPos.x + rx, worldPos.z + rz);
                 float sc = Mathf.Lerp(0.42f, 0.68f, h2);
 
                 string[] rockModels = { "Models/Terrain/Rock_Natural_01", "Models/Terrain/Rock_Natural_02", "Models/Terrain/Rock_Natural_03" };
                 string rockPath = rockModels[Mathf.FloorToInt(h1 * rockModels.Length) % rockModels.Length];
-                GameObject rObj = CityAssetLoader.SpawnModel(null, rockPath, transform, worldPos + jitter, yaw);
+                GameObject rObj = CityAssetLoader.SpawnModel(null, rockPath, transform, new Vector3(worldPos.x + rx, ry - 0.12f, worldPos.z + rz), yaw);
                 if (rObj != null) rObj.transform.localScale = new Vector3(sc, sc * Mathf.Lerp(0.8f, 1.25f, h3), sc);
                 tile.BuildingVisual = rObj;
                 return;

@@ -196,6 +196,12 @@ namespace AgriSkyline3D.Soul
                     t.HasQuayWall = false;
                     t.SplineRoadCount = 0;
                     t.SplineRoadCapacity = 0;
+                    t.SurfaceRoadCount = 0;
+                    if (!t.IsWaterRiver)
+                    {
+                        t.ElevationY = t.OriginalElevationY;
+                        grid.SyncTileColliderElevation(t);
+                    }
                     t.CropGrowth = 0f;
                     t.VisualCropStage = 1;
                 }

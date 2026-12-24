@@ -127,7 +127,7 @@ namespace AgriSkyline3D.Map
                 _terrainGO.transform.SetParent(transform, false);
                 _terrainMF = _terrainGO.AddComponent<MeshFilter>();
                 _terrainMR = _terrainGO.AddComponent<MeshRenderer>();
-                _terrainMR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _terrainMR.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 _terrainMR.receiveShadows = true;
 
                 Shader std = Shader.Find("Universal Render Pipeline/Lit")
@@ -219,8 +219,123 @@ namespace AgriSkyline3D.Map
             _terrainMF.sharedMesh = m;
         }
 
-        private float SampleSmoothHeight(CityGridManager grid, float gx, float gz)
+        public static float SampleWorldHeight(CityGridManager grid, float wx, float wz)
         {
+            if (grid == null) return 0f;
+            return SampleSmoothHeight(grid, wx / grid.TileSize, wz / grid.TileSize);
+        }
+
+        public static float SampleOriginalWorldHeight(CityGridManager grid, float wx, float wz)
+        {
+            if (grid == null) return 0f;
+            float gx = wx / grid.TileSize;
+            float gz = wz / grid.TileSize;
+            int x0 = Mathf.Clamp(Mathf.FloorToInt(gx), 0, grid.Width - 1);
+            int z0 = Mathf.Clamp(Mathf.FloorToInt(gz), 0, grid.Height - 1);
+            int x1 = Mathf.Clamp(x0 + 1, 0, grid.Width - 1);
+            int z1 = Mathf.Clamp(z0 + 1, 0, grid.Height - 1);
+            float tx = Mathf.Clamp01(gx - x0);
+            float tz = Mathf.Clamp01(gz - z0);
+            tx = tx * tx * (3f - 2f * tx);
+            tz = tz * tz * (3f - 2f * tz);
+
+            float GetOrig(CityTile t)
+            {
+                if (t == null) return 0f;
+                return t.IsWaterRiver ? -0.26f : Mathf.Max(0f, t.OriginalElevationY);
+            }
+
+            float h = Mathf.Lerp(
+                Mathf.Lerp(GetOrig(grid.GetTile(x0, z0)), GetOrig(grid.GetTile(x1, z0)), tx),
+                Mathf.Lerp(GetOrig(grid.GetTile(x0, z1)), GetOrig(grid.GetTile(x1, z1)), tx),
+                tz);
+            return h + SampleRidgeDetail(gx, gz, h, 1f);
+        }
+
+        private static float SampleRidgeDetail(float gx, float gz, float baseH, float roadMask)
+        {
+            if (roadMask <= 0.001f || baseH <= 0.25f) return 0f;
+            float w = roadMask * Mathf.SmoothStep(0.35f, 2.4f, baseH);
+            float rRidge = (1f - Mathf.Abs(2f * Mathf.PerlinNoise(gx * 0.24f + 4.1f, gz * 0.24f + 8.7f) - 1f)) - 0.5f;
+            float rFine = Mathf.PerlinNoise(gx * 0.58f + 17.3f, gz * 0.58f + 3.9f) - 0.5f;
+            return (rRidge * 0.85f + rFine * 0.30f) * w;
+        }
+
+        private static float ComputeSurfaceRoadMask(CityGridManager grid, float gx, float gz)
+        {
+            int cx = Mathf.Clamp(Mathf.RoundToInt(gx), 0, grid.Width - 1);
+            int cz = Mathf.Clamp(Mathf.RoundToInt(gz), 0, grid.Height - 1);
+            for (int dz = -1; dz <= 1; dz++)
+            {
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    var nt = grid.GetTile(cx + dx, cz + dz);
+                    if (nt == null) continue;
+                    // Only surface roads, buildings & water flatten terrain detail; mountain tunnels leave peaks untouched!
+                    if (nt.SurfaceRoadCount > 0 || nt.Zone != ZoneType.EmptyGrass || nt.IsWaterRiver)
+                        return 0f;
+                }
+            }
+            return 1f;
+        }
+
+        public static bool RaycastSurface(CityGridManager grid, Ray ray, out Vector3 hitPoint)
+        {
+            hitPoint = Vector3.zero;
+            if (grid == null) return false;
+            float ts = grid.TileSize;
+            float minX = -0.5f * ts;
+            float maxX = (grid.Width - 0.5f) * ts;
+            float minZ = -0.5f * ts;
+            float maxZ = (grid.Height - 0.5f) * ts;
+
+            const float step = 0.9f;
+            const float maxDist = 320f;
+            bool hasPrev = false;
+            bool wasAbove = false;
+            float tPrev = 0.5f;
+
+            for (float t = 0.5f; t <= maxDist; t += step)
+            {
+                Vector3 p = ray.origin + ray.direction * t;
+                bool inside = p.x >= minX && p.x <= maxX && p.z >= minZ && p.z <= maxZ;
+                if (!inside)
+                {
+                    hasPrev = false;
+                    continue;
+                }
+
+                float h = SampleWorldHeight(grid, p.x, p.z);
+                bool above = p.y > h;
+                if (hasPrev && wasAbove && !above)
+                {
+                    float lo = tPrev;
+                    float hi = t;
+                    for (int iter = 0; iter < 8; iter++)
+                    {
+                        float mid = 0.5f * (lo + hi);
+                        Vector3 mp = ray.origin + ray.direction * mid;
+                        if (mp.y > SampleWorldHeight(grid, mp.x, mp.z))
+                            lo = mid;
+                        else
+                            hi = mid;
+                    }
+                    float hitT = 0.5f * (lo + hi);
+                    hitPoint = ray.origin + ray.direction * hitT;
+                    hitPoint.y = SampleWorldHeight(grid, hitPoint.x, hitPoint.z);
+                    return true;
+                }
+
+                hasPrev = true;
+                wasAbove = above;
+                tPrev = t;
+            }
+            return false;
+        }
+
+        public static float SampleSmoothHeight(CityGridManager grid, float gx, float gz)
+        {
+            if (grid == null) return 0f;
             int x0 = Mathf.Clamp(Mathf.FloorToInt(gx), 0, grid.Width - 1);
             int z0 = Mathf.Clamp(Mathf.FloorToInt(gz), 0, grid.Height - 1);
             int x1 = Mathf.Clamp(x0 + 1, 0, grid.Width - 1);
@@ -239,42 +354,8 @@ namespace AgriSkyline3D.Map
 
             float h = Mathf.Lerp(Mathf.Lerp(h00, h10, tx), Mathf.Lerp(h01, h11, tx), tz);
 
-            // Keep built/road tiles completely flat so buildings & roads never float or clip
-            var centerTile = grid.GetTile(Mathf.Clamp(Mathf.RoundToInt(gx), 0, grid.Width - 1), Mathf.Clamp(Mathf.RoundToInt(gz), 0, grid.Height - 1));
-            bool nearRoad = false;
-            if (centerTile != null)
-            {
-                for (int dz = -1; dz <= 1 && !nearRoad; dz++)
-                {
-                    for (int dx = -1; dx <= 1; dx++)
-                    {
-                        var nt = grid.GetTile(centerTile.GridPos.x + dx, centerTile.GridPos.y + dz);
-                        if (nt != null && (nt.IsRoad || nt.SplineRoadCount > 0)) { nearRoad = true; break; }
-                    }
-                }
-            }
-            if (centerTile != null && centerTile.Zone == ZoneType.EmptyGrass && !centerTile.IsWaterRiver && !nearRoad)
-            {
-                if (centerTile.Terrain == TerrainKind.Mountain)
-                {
-                    // Gentle organic mountain undulation (smooth green/rock ridges, no sharp spikes!)
-                    float r1 = Mathf.PerlinNoise(gx * 0.22f + 4.1f, gz * 0.22f + 8.7f) - 0.5f;
-                    float r2 = Mathf.PerlinNoise(gx * 0.52f + 17.3f, gz * 0.52f + 3.9f) - 0.5f;
-                    h += r1 * 0.52f + r2 * 0.22f;
-                }
-                else if (centerTile.Terrain == TerrainKind.Hill)
-                {
-                    // Soft rolling grassy hillock undulations
-                    float roll = Mathf.PerlinNoise(gx * 0.26f + 9.2f, gz * 0.26f + 2.4f) - 0.48f;
-                    float fine = (Mathf.PerlinNoise(gx * 0.72f + 13.1f, gz * 0.72f + 6.3f) - 0.5f) * 0.16f;
-                    h += roll * 0.48f + fine;
-                }
-                else
-                {
-                    float micro = (Mathf.PerlinNoise(gx * 0.55f + 11.3f, gz * 0.55f + 5.7f) - 0.5f) * 0.14f;
-                    h += micro;
-                }
-            }
+            float roadMask = ComputeSurfaceRoadMask(grid, gx, gz);
+            h += SampleRidgeDetail(gx, gz, h, roadMask);
             return h;
         }
 
@@ -336,32 +417,53 @@ namespace AgriSkyline3D.Map
 
                     if (hC > 0.35f)
                     {
-                        // Sunlit emerald crest tint on rolling grassy hills (gentle slopes)
-                        if (slope < 0.7f && hC < 4.4f && season != SeasonType.Winter)
+                        // Lush jade/emerald height-blended slopes (valley green -> mid-slope -> sunlit ridge crest)
+                        if (season != SeasonType.Winter && !isDry)
                         {
-                            float meadowT = Mathf.Clamp01((hC - 0.35f) / 2.2f) * (1f - slope / 0.7f);
-                            Color meadow = season == SeasonType.Autumn
-                                ? new Color(0.56f, 0.48f, 0.20f)
-                                : (isDry ? new Color(0.68f, 0.54f, 0.30f) : new Color(0.36f, 0.54f, 0.22f));
-                            c = Color.Lerp(c, meadow, meadowT * 0.52f);
+                            float hNorm = Mathf.Clamp01((hC - 0.35f) / 7.2f);
+                            Color lowGreen = new Color(0.21f, 0.43f, 0.18f);   // #356e2d
+                            Color midGreen = new Color(0.29f, 0.55f, 0.24f);   // #4a8d3c
+                            Color ridgeGreen = new Color(0.39f, 0.64f, 0.30f); // #63a34c
+                            Color slopeGrad = hNorm < 0.5f
+                                ? Color.Lerp(lowGreen, midGreen, hNorm * 2f)
+                                : Color.Lerp(midGreen, ridgeGreen, (hNorm - 0.5f) * 2f);
+                            if (season == SeasonType.Autumn)
+                                slopeGrad = Color.Lerp(slopeGrad, new Color(0.56f, 0.46f, 0.20f), 0.55f);
+                            float blendT = Mathf.Clamp01((hC - 0.35f) / 2.6f) * (1f - Mathf.Clamp01((slope - 0.72f) / 0.45f));
+                            c = Color.Lerp(c, slopeGrad, blendT * 0.72f);
+                        }
+                        else if (isDry && slope < 0.75f)
+                        {
+                            float dryT = Mathf.Clamp01((hC - 0.35f) / 2.4f);
+                            c = Color.Lerp(c, new Color(0.68f, 0.54f, 0.30f), dryT * 0.45f);
                         }
 
-                        // Steep cliff faces turn layered granite/slate rock (or terracotta sandstone in DryCanyon)
-                        if (slope > 0.48f)
+                        // Subtle topographic contour bands on hills & mountains so 3D elevation reads clearly
+                        if (hC > 0.6f)
                         {
-                            float rockT = Mathf.Clamp01((slope - 0.48f) / 0.65f);
+                            float contour = 1f + 0.035f * Mathf.Sin(hC * 4.8f);
+                            c.r = Mathf.Clamp01(c.r * contour);
+                            c.g = Mathf.Clamp01(c.g * contour);
+                            c.b = Mathf.Clamp01(c.b * contour);
+                        }
+
+                        // Expose layered granite/slate cliff faces only on truly steep slopes (> 0.72)
+                        if (slope > 0.72f)
+                        {
+                            float rockT = Mathf.Clamp01((slope - 0.72f) / 0.58f);
                             float strata = 0.88f + 0.14f * Mathf.Sin(hC * 3.1f + Mathf.PerlinNoise(gx * 0.8f, gz * 0.8f) * 2.2f);
                             Color cliff = isDry
                                 ? new Color(0.54f, 0.36f, 0.23f) * strata
                                 : new Color(0.42f, 0.45f, 0.49f) * strata;
-                            c = Color.Lerp(c, cliff, rockT * 0.88f);
+                            c = Color.Lerp(c, cliff, rockT * 0.86f);
                         }
 
-                        // High mountain ridge caps: warm mossy stone (snow only in Winter!)
-                        if (!isDry && hC >= 3.6f)
+                        // High mountain ridge caps: warm mossy alpine stone (snow only in Winter!)
+                        float capStart = season == SeasonType.Winter ? 5.2f : 6.8f;
+                        if (!isDry && hC >= capStart)
                         {
                             float peakNoise = (Mathf.PerlinNoise(gx * 0.8f + 2.7f, gz * 0.8f + 13.4f) - 0.5f) * 0.6f;
-                            float peakT = Mathf.Clamp01((hC + peakNoise - 3.6f) / 1.6f) * Mathf.Clamp01(1.35f - slope * 0.45f);
+                            float peakT = Mathf.Clamp01((hC + peakNoise - capStart) / 1.8f) * Mathf.Clamp01(1.35f - slope * 0.40f);
                             Color capColor = season == SeasonType.Winter
                                 ? new Color(0.90f, 0.93f, 0.97f)
                                 : new Color(0.42f, 0.49f, 0.36f);
